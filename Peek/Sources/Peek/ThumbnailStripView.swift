@@ -6,7 +6,7 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
     static let height: CGFloat = 92
     private static let itemSize = NSSize(width: 96, height: 76)
 
-    private let collectionView = NSCollectionView()
+    private let collectionView = NonFocusingCollectionView()
     private let cache = NSCache<NSURL, CGImage>()
     private let queue = DispatchQueue(label: "peek.thumbnails", qos: .utility, attributes: .concurrent)
     private var files: [URL] = []
@@ -27,6 +27,7 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.register(ThumbnailItem.self, forItemWithIdentifier: ThumbnailItem.identifier)
+        collectionView.onClickItem = { [weak self] index in self?.userSelected(index) }
         documentView = collectionView
         hasHorizontalScroller = true
         scrollerStyle = .overlay
@@ -37,9 +38,6 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    /// 缩略图条不抢键盘焦点，方向键始终留给画布。
-    override var acceptsFirstResponder: Bool { false }
 
     func reload(files: [URL], selected: Int?) {
         self.files = files
@@ -102,7 +100,12 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
     }
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
-        guard let index = indexPaths.first?.item, index != selectedIndex else { return }
+        guard let index = indexPaths.first?.item else { return }
+        userSelected(index)
+    }
+
+    private func userSelected(_ index: Int) {
+        guard index != selectedIndex else { return }
         onSelect?(index)
     }
 
@@ -114,6 +117,20 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+}
+
+/// 缩略图条不抢键盘焦点，单键快捷键和方向键始终留给画布。
+/// NSCollectionView 在成为第一响应者失败时不会处理点击选中，所以这里自己把点中的格子报告出去，
+/// 选中状态由控制器切换图片后通过 select(_:) 设置。
+final class NonFocusingCollectionView: NSCollectionView {
+    var onClickItem: ((Int) -> Void)?
+
+    override var acceptsFirstResponder: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else { return }
+        onClickItem?(path.item)
     }
 }
 

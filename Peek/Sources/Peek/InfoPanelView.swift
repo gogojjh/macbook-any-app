@@ -34,7 +34,8 @@ final class InfoPanelView: NSView {
             let value = NSTextField(wrappingLabelWithString: row.value)
             value.textColor = .labelColor
             value.font = .systemFont(ofSize: 12)
-            value.isSelectable = true
+            // 不可选中，否则点一下就把键盘焦点从画布抢走，单键快捷键失效。
+            value.isSelectable = false
             value.preferredMaxLayoutWidth = Self.width - 90
             grid.addRow(with: [label, value])
         }
