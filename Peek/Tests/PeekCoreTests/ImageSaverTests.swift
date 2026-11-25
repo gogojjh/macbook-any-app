@@ -68,4 +68,37 @@ import UniformTypeIdentifiers
         let raw = try #require(readRawImage(url))
         #expect(raw.width == 64 && raw.height == 32)
     }
+
+    @Test func animatedGifIsRefusedAndLeftUntouched() throws {
+        let dir = try makeTempDirectory()
+        let url = dir.appendingPathComponent("a.gif")
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, 3, nil))
+        // 帧内容必须互不相同，否则编码器可能合并帧。
+        for color in [RGB.red, .blue, RGB(r: 0, g: 255, b: 0)] {
+            CGImageDestinationAddImage(destination, makeImage(width: 2, height: 2, pixels: Array(repeating: color, count: 4)), nil)
+        }
+        #expect(CGImageDestinationFinalize(destination))
+        let initial = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+        try #require(CGImageSourceGetCount(initial) == 3)
+        let before = try Data(contentsOf: url)
+
+        #expect(throws: ImageSaveError.unsupportedFormat) {
+            try ImageSaver.save(ImageTransform.identity.rotatedClockwise(), to: url)
+        }
+        #expect(try Data(contentsOf: url) == before)
+        let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+        #expect(CGImageSourceGetCount(source) == 3)
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(names == ["a.gif"], "\(names)")
+    }
+
+    @Test func jpegWithAPngExtensionStillTakesTheLosslessPath() throws {
+        let url = try makeTempDirectory().appendingPathComponent("a.png")
+        try writeImage(redBlueImage(), to: url, type: .jpeg)
+        try ImageSaver.save(ImageTransform.identity.rotatedClockwise(), to: url)
+
+        #expect(orientation(of: url) == 6)
+        let raw = try #require(readRawImage(url))
+        #expect(raw.width == 4 && raw.height == 2)
+    }
 }
