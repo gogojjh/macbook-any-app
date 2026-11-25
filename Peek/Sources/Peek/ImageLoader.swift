@@ -83,7 +83,11 @@ final class ImageLoader {
             let result = ImageLoader.decode(url, maxPixelSize: maxPixelSize)
             DispatchQueue.main.async {
                 let fresh = self.generations[url, default: 0] == generation ? result : nil
-                if let fresh, self.wanted.contains(url) { self.cache[url] = fresh }
+                // 乱序完成时不让较小的版本替换缓存里更清晰的版本。
+                if let fresh, self.wanted.contains(url),
+                   fresh.decodedLongSide > (self.cache[url]?.decodedLongSide ?? 0) {
+                    self.cache[url] = fresh
+                }
                 completion(fresh)
             }
         }

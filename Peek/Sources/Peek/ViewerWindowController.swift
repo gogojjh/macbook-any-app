@@ -172,8 +172,14 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         pendingSharpSize = target
         let generation = displayGeneration
         loader.loadSharper(url, maxPixelSize: target) { [weak self] result in
-            guard let self, let result, self.displayGeneration == generation, self.folder?.current == url else { return }
-            self.pendingSharpSize = nil
+            // 代数变了说明 showCurrent 已经重置过 pendingSharpSize，这里不能再动它。
+            guard let self, self.displayGeneration == generation else { return }
+            // 无论结果如何都结束自己这次请求；更大的请求还在进行时保留它。
+            if self.pendingSharpSize == target { self.pendingSharpSize = nil }
+            // 多个请求可能乱序完成，比当前显示的还小的结果直接丢掉。
+            guard let result, self.folder?.current == url,
+                  result.decodedLongSide > (self.loaded?.decodedLongSide ?? 0)
+            else { return }
             self.loaded = result
             self.render(resetZoom: false)
         }
