@@ -1,0 +1,367 @@
+import AppKit
+import PeekCore
+
+/// 一个查看窗口：持有当前文件夹、当前图片的变换，并实现所有菜单动作。
+final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, ViewerActions {
+    private static let thumbnailsKey = "showThumbnails"
+    private static let infoKey = "showInfo"
+
+    private let canvas = ImageCanvasView()
+    private let thumbnails = ThumbnailStripView()
+    private let infoPanel = InfoPanelView()
+    private let emptyLabel = NSTextField(labelWithString: "把图片或文件夹拖到这里，或按 ⌘O 打开")
+    private let loader = ImageLoader()
+
+    private var folder: ImageFolder?
+    private var transform = ImageTransform.identity
+    /// 当前图片解码后的版本（未应用用户变换）。
+    private var loaded: ImageLoader.LoadedImage?
+    /// 正在后台解码的更清晰版本的长边，避免重复请求。
+    private var pendingSharpSize: Int?
+
+    var onClose: (() -> Void)?
+    var isEmpty: Bool { folder == nil }
+
+    init() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false
+        )
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = ImageCanvasView.background
+        window.minSize = NSSize(width: 400, height: 300)
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.title = "Peek"
+        window.tabbingMode = .disallowed
+        super.init(window: window)
+        window.delegate = self
+        buildLayout(in: window)
+        if !window.setFrameUsingName("PeekViewer") { window.center() }
+        window.setFrameAutosaveName("PeekViewer")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func buildLayout(in window: NSWindow) {
+        let root = DropView()
+        root.onDrop = { [weak self] url in self?.open(url) }
+
+        let top = NSStackView(views: [canvas, infoPanel])
+        top.orientation = .horizontal
+        top.spacing = 0
+        top.distribution = .fill
+        canvas.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let column = NSStackView(views: [top, thumbnails])
+        column.orientation = .vertical
+        column.spacing = 0
+        column.distribution = .fill
+        column.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(column)
+
+        emptyLabel.textColor = .secondaryLabelColor
+        emptyLabel.font = .systemFont(ofSize: 15)
+        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(emptyLabel)
+
+        NSLayoutConstraint.activate([
+            column.topAnchor.constraint(equalTo: root.topAnchor),
+            column.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            column.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            column.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            top.widthAnchor.constraint(equalTo: column.widthAnchor),
+            thumbnails.widthAnchor.constraint(equalTo: column.widthAnchor),
+            emptyLabel.centerXAnchor.constraint(equalTo: root.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: root.centerYAnchor),
+        ])
+
+        thumbnails.isHidden = !UserDefaults.standard.bool(forKey: Self.thumbnailsKey)
+        infoPanel.isHidden = !UserDefaults.standard.bool(forKey: Self.infoKey)
+        thumbnails.onSelect = { [weak self] index in self?.select(index) }
+        canvas.onMagnificationChange = { [weak self] in self?.upgradeResolutionIfNeeded() }
+
+        window.contentView = root
+        window.initialFirstResponder = canvas.documentView
+        window.makeFirstResponder(canvas.documentView)
+    }
+
+    // MARK: 打开与切换
+
+    func open(_ url: URL) {
+        do {
+            folder = try ImageFolder(opening: url)
+            emptyLabel.isHidden = true
+            transform = .identity
+            thumbnails.reload(files: folder?.files ?? [], selected: folder?.currentIndex)
+            showCurrent()
+            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        } catch {
+            canvas.showToast(FileActions.message(for: error))
+        }
+    }
+
+    private func select(_ index: Int) {
+        guard folder?.select(index) == true else { return }
+        transform = .identity
+        showCurrent()
+    }
+
+    /// 显示 folder.current。文件若已被外部删除，刷新列表并跳到最近的一张。
+    private func showCurrent() {
+        guard let folder, let url = folder.current else { return showEmptyState() }
+        guard FileManager.default.fileExists(atPath: url.path) else { return reloadFolder() }
+
+        updateChrome()
+        loaded = nil
+        pendingSharpSize = nil
+        loader.maxPixelSize = Self.roundedDecodeSize(canvas.canvasLongSide)
+        loader.keep(only: [url] + folder.neighbors)
+        loader.load(url) { [weak self] result in
+            guard let self, self.folder?.current == url else { return }
+            self.loaded = result
+            self.render(resetZoom: true)
+        }
+        loader.preload(folder.neighbors)
+        let rows = ImageMetadata.read(from: url)?.displayRows(fileName: url.lastPathComponent)
+        infoPanel.show(rows ?? [InfoRow(label: "文件名", value: url.lastPathComponent)])
+        thumbnails.select(folder.currentIndex)
+    }
+
+    /// 把解码好的图片按当前变换显示出来。
+    private func render(resetZoom: Bool) {
+        guard let url = folder?.current else { return }
+        guard let loaded, let image = transform.isIdentity ? loaded.image : transform.apply(to: loaded.image) else {
+            canvas.showPlaceholder("无法显示 \(url.lastPathComponent)")
+            return
+        }
+        var size = loaded.pixelSize
+        if transform.swapsDimensions { size = CGSize(width: size.height, height: size.width) }
+        if resetZoom {
+            canvas.show(image, pixelSize: size)
+        } else {
+            canvas.replaceImage(image)
+        }
+    }
+
+    /// 显示尺寸超过已解码的分辨率时（放大或把窗口拉大），在后台解码更清晰的版本并替换。
+    private func upgradeResolutionIfNeeded() {
+        guard let url = folder?.current, let current = loaded else { return }
+        let needed = Int(canvas.displayedLongSide.rounded(.up))
+        guard CGFloat(needed) > CGFloat(current.decodedLongSide) * 1.05,
+              current.decodedLongSide < current.originalLongSide
+        else { return }
+        let target = min(Self.roundedDecodeSize(CGFloat(needed)), current.originalLongSide)
+        guard target > (pendingSharpSize ?? 0) else { return }
+        pendingSharpSize = target
+        loader.loadSharper(url, maxPixelSize: target) { [weak self] result in
+            guard let self, let result, self.folder?.current == url else { return }
+            self.pendingSharpSize = nil
+            self.loaded = result
+            self.render(resetZoom: false)
+        }
+    }
+
+    /// 解码尺寸向上取整到 512 的倍数，至少 1024，减少窗口微调时的重复解码。
+    private static func roundedDecodeSize(_ pixels: CGFloat) -> Int {
+        max(1024, Int((pixels / 512).rounded(.up)) * 512)
+    }
+
+    private func reloadFolder() {
+        folder?.refresh()
+        thumbnails.reload(files: folder?.files ?? [], selected: folder?.currentIndex)
+        if folder?.isEmpty ?? true { showEmptyState() } else { showCurrent() }
+    }
+
+    private func showEmptyState() {
+        folder = nil
+        loaded = nil
+        transform = .identity
+        canvas.showPlaceholder("")
+        thumbnails.reload(files: [], selected: nil)
+        infoPanel.show([])
+        emptyLabel.isHidden = false
+        window?.title = "Peek"
+        window?.representedURL = nil
+        window?.isDocumentEdited = false
+    }
+
+    private func updateChrome() {
+        window?.title = folder?.titleText ?? "Peek"
+        window?.representedURL = folder?.current
+        window?.isDocumentEdited = !transform.isIdentity
+    }
+
+    private func changeTransform(_ change: (ImageTransform) -> ImageTransform) {
+        guard loaded != nil else { return }
+        transform = change(transform)
+        updateChrome()
+        render(resetZoom: true)
+    }
+
+    // MARK: ViewerActions
+
+    @objc func showPrevious(_ sender: Any?) {
+        guard folder?.previous() == true else { return }
+        transform = .identity
+        showCurrent()
+    }
+
+    @objc func showNext(_ sender: Any?) {
+        guard folder?.next() == true else { return }
+        transform = .identity
+        showCurrent()
+    }
+
+    @objc func zoomIn(_ sender: Any?) { canvas.zoomIn() }
+    @objc func zoomOut(_ sender: Any?) { canvas.zoomOut() }
+    @objc func zoomToFit(_ sender: Any?) { canvas.zoomToFit() }
+    @objc func zoomToActualSize(_ sender: Any?) { canvas.zoomToActualSize() }
+    @objc func toggleZoom(_ sender: Any?) { canvas.toggleZoom() }
+    @objc func rotateClockwise(_ sender: Any?) { changeTransform { $0.rotatedClockwise() } }
+    @objc func rotateCounterclockwise(_ sender: Any?) { changeTransform { $0.rotatedCounterclockwise() } }
+    @objc func flipHorizontal(_ sender: Any?) { changeTransform { $0.flippedHorizontally() } }
+    @objc func flipVertical(_ sender: Any?) { changeTransform { $0.flippedVertically() } }
+
+    @objc func toggleThumbnails(_ sender: Any?) {
+        thumbnails.isHidden.toggle()
+        UserDefaults.standard.set(!thumbnails.isHidden, forKey: Self.thumbnailsKey)
+    }
+
+    @objc func toggleInfo(_ sender: Any?) {
+        infoPanel.isHidden.toggle()
+        UserDefaults.standard.set(!infoPanel.isHidden, forKey: Self.infoKey)
+    }
+
+    @objc func toggleFullScreenMode(_ sender: Any?) {
+        window?.toggleFullScreen(nil)
+    }
+
+    @objc func moveToTrash(_ sender: Any?) {
+        guard let index = folder?.currentIndex, let url = folder?.current else { return }
+        do {
+            try FileActions.moveToTrash(url)
+        } catch {
+            return canvas.showToast(FileActions.message(for: error))
+        }
+        loader.forget(url)
+        folder?.remove(at: index)
+        transform = .identity
+        thumbnails.reload(files: folder?.files ?? [], selected: folder?.currentIndex)
+        if folder?.isEmpty ?? true { showEmptyState() } else { showCurrent() }
+    }
+
+    @objc func revealInFinder(_ sender: Any?) {
+        guard let url = folder?.current else { return }
+        FileActions.revealInFinder(url)
+    }
+
+    @objc func copy(_ sender: Any?) {
+        guard let url = folder?.current else { return }
+        FileActions.copyToPasteboard(url, displayed: loaded?.image)
+        canvas.showToast("已拷贝")
+    }
+
+    @objc func renameImage(_ sender: Any?) {
+        guard let window, let index = folder?.currentIndex, let url = folder?.current else { return }
+        FileActions.askForNewName(current: url, in: window) { [weak self] name in
+            guard let self else { return }
+            do {
+                guard let newURL = try self.folder?.rename(at: index, to: name) else { return }
+                self.loader.forget(url)
+                self.thumbnails.reload(files: self.folder?.files ?? [], selected: self.folder?.currentIndex)
+                self.updateChrome()
+                let rows = ImageMetadata.read(from: newURL)?.displayRows(fileName: newURL.lastPathComponent)
+                self.infoPanel.show(rows ?? [])
+            } catch {
+                self.canvas.showToast(FileActions.message(for: error))
+            }
+        }
+    }
+
+    @objc func saveTransform(_ sender: Any?) {
+        guard let url = folder?.current, !transform.isIdentity else { return }
+        do {
+            try ImageSaver.save(transform, to: url)
+        } catch {
+            return canvas.showToast(FileActions.message(for: error))
+        }
+        transform = .identity
+        loader.forget(url)
+        thumbnails.invalidate(url)
+        showCurrent()
+        canvas.showToast("已保存")
+    }
+
+    // MARK: 菜单状态
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        // 单键快捷键只在查看窗口是键窗口时生效，避免抢走重命名框或打开面板里的输入。
+        guard window?.isKeyWindow == true else { return false }
+        switch menuItem.action {
+        case #selector(toggleThumbnails(_:)):
+            menuItem.state = thumbnails.isHidden ? .off : .on
+            return true
+        case #selector(toggleInfo(_:)):
+            menuItem.state = infoPanel.isHidden ? .off : .on
+            return true
+        case #selector(toggleFullScreenMode(_:)):
+            return true
+        case #selector(showPrevious(_:)):
+            return (folder?.currentIndex ?? 0) > 0
+        case #selector(showNext(_:)):
+            guard let folder else { return false }
+            return folder.currentIndex < folder.count - 1
+        case #selector(saveTransform(_:)):
+            return folder?.current != nil && !transform.isIdentity
+        case #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(zoomToFit(_:)),
+             #selector(zoomToActualSize(_:)), #selector(rotateClockwise(_:)),
+             #selector(rotateCounterclockwise(_:)), #selector(flipHorizontal(_:)), #selector(flipVertical(_:)):
+            return loaded != nil
+        default:
+            return folder?.current != nil
+        }
+    }
+
+    // MARK: NSWindowDelegate
+
+    func windowWillClose(_ notification: Notification) {
+        onClose?()
+    }
+
+    func windowDidChangeBackingProperties(_ notification: Notification) {
+        if loaded != nil { render(resetZoom: true) }
+    }
+}
+
+/// 窗口的根视图，接受从访达拖进来的图片或文件夹。
+final class DropView: NSView {
+    var onDrop: ((URL) -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func droppedURL(_ info: NSDraggingInfo) -> URL? {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
+        return urls.first { url in
+            var isDirectory: ObjCBool = false
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+            return isDirectory.boolValue || SupportedTypes.isSupported(url)
+        }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedURL(sender) == nil ? [] : .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let url = droppedURL(sender) else { return false }
+        onDrop?(url)
+        return true
+    }
+}
