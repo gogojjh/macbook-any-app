@@ -1,0 +1,139 @@
+{
+  "Profiles": [
+    {
+      "Name": "Terminator",
+      "Guid": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50",
+      "Dynamic Profile Parent Name": "Default",
+      "Custom Directory": "Recycle",
+      "Prompt Before Closing 2": 0,
+      "Unlimited Scrollback": true,
+      "Option Key Sends": 2,
+      "Use Separate Colors for Light and Dark Mode": false,
+      "Normal Font": "Monaco 14",
+      "Columns": 120,
+      "Rows": 38,
+      "Keyboard Map": {
+        "0x65-0x60000": {
+          "Action": 29,
+          "Text": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50"
+        },
+        "0x45-0x60000": {
+          "Action": 29,
+          "Text": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50"
+        },
+        "0x6f-0x60000": {
+          "Action": 28,
+          "Text": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50"
+        },
+        "0x4f-0x60000": {
+          "Action": 28,
+          "Text": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50"
+        },
+        "0x74-0x60000": {
+          "Action": 27,
+          "Text": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50"
+        },
+        "0x54-0x60000": {
+          "Action": 27,
+          "Text": "FD5A0F6C-742A-4CFE-A72A-94C817BC3E50"
+        },
+        "0x77-0x60000": {
+          "Action": 25,
+          "Text": "Close"
+        },
+        "0x57-0x60000": {
+          "Action": 25,
+          "Text": "Close"
+        },
+        "0x78-0x60000": {
+          "Action": 25,
+          "Text": "Maximize Active Pane"
+        },
+        "0x58-0x60000": {
+          "Action": 25,
+          "Text": "Maximize Active Pane"
+        },
+        "0x6e-0x60000": {
+          "Action": 30,
+          "Text": ""
+        },
+        "0x4e-0x60000": {
+          "Action": 30,
+          "Text": ""
+        },
+        "0x70-0x60000": {
+          "Action": 31,
+          "Text": ""
+        },
+        "0x50-0x60000": {
+          "Action": 31,
+          "Text": ""
+        },
+        "0x63-0x60000": {
+          "Action": 25,
+          "Text": "Copy"
+        },
+        "0x43-0x60000": {
+          "Action": 25,
+          "Text": "Copy"
+        },
+        "0x76-0x60000": {
+          "Action": 25,
+          "Text": "Paste"
+        },
+        "0x56-0x60000": {
+          "Action": 25,
+          "Text": "Paste"
+        },
+        "0x66-0x60000": {
+          "Action": 25,
+          "Text": "Find…"
+        },
+        "0x46-0x60000": {
+          "Action": 25,
+          "Text": "Find…"
+        },
+        "0x61-0x80000": {
+          "Action": 25,
+          "Text": "Broadcast Input to All Panes in Current Tab"
+        },
+        "0x6f-0x80000": {
+          "Action": 25,
+          "Text": "Send Input to Current Session Only"
+        },
+        "0xf702-0x280000": {
+          "Action": 18,
+          "Text": ""
+        },
+        "0xf702-0x260000": {
+          "Action": 51,
+          "Text": ""
+        },
+        "0xf703-0x280000": {
+          "Action": 19,
+          "Text": ""
+        },
+        "0xf703-0x260000": {
+          "Action": 52,
+          "Text": ""
+        },
+        "0xf700-0x280000": {
+          "Action": 20,
+          "Text": ""
+        },
+        "0xf700-0x260000": {
+          "Action": 49,
+          "Text": ""
+        },
+        "0xf701-0x280000": {
+          "Action": 21,
+          "Text": ""
+        },
+        "0xf701-0x260000": {
+          "Action": 50,
+          "Text": ""
+        }
+      }
+    }
+  ]
+}
