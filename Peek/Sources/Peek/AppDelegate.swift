@@ -29,8 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 continue
             }
             let controller = controllers.first(where: \.isEmpty) ?? makeViewer()
-            controller.open(group.first)
+            // 先显示窗口，让画布有真实大小，第一次解码就按窗口尺寸来，不会先糊后清。
             controller.showWindow(nil)
+            controller.open(group.first)
         }
     }
 
