@@ -6,6 +6,11 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "PeekCore"),
+        .executableTarget(
+            name: "Peek",
+            dependencies: ["PeekCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .testTarget(name: "PeekCoreTests", dependencies: ["PeekCore"]),
     ]
 )
