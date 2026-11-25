@@ -24,8 +24,11 @@ codesign --force --sign - "$APP"
 echo "已生成 $APP（$(du -sh "$APP" | cut -f1)）"
 
 if [[ "${1:-}" == "--install" ]]; then
+  # 先复制到临时名，复制成功后再替换，失败时旧版本仍在。
+  rm -rf /Applications/Peek.app.new
+  cp -R "$APP" /Applications/Peek.app.new
   rm -rf /Applications/Peek.app
-  cp -R "$APP" /Applications/
+  mv /Applications/Peek.app.new /Applications/Peek.app
   # 让访达的“打开方式”菜单马上认出 Peek。
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Peek.app
   echo "已安装到 /Applications/Peek.app"
