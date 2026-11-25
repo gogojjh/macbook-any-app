@@ -286,11 +286,13 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
 
     @objc func renameImage(_ sender: Any?) {
-        guard let window, let index = folder?.currentIndex, let url = folder?.current else { return }
+        guard let window, let url = folder?.current else { return }
         FileActions.askForNewName(current: url, in: window) { [weak self] name in
             guard let self else { return }
             do {
-                guard let newURL = try self.folder?.rename(at: index, to: name) else { return }
+                // 对话框打开期间文件夹可能被重新扫描，按 URL 重新找位置，避免改错文件。
+                guard let index = self.folder?.files.firstIndex(of: url),
+                      let newURL = try self.folder?.rename(at: index, to: name) else { return }
                 self.loader.forget(url)
                 self.thumbnails.reload(files: self.folder?.files ?? [], selected: self.folder?.currentIndex)
                 self.updateChrome()
