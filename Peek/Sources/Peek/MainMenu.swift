@@ -13,7 +13,7 @@ enum MainMenu {
             .separator(),
             item("退出 Peek", #selector(NSApplication.terminate(_:)), "q", [.command]),
         ]))
-        main.addItem(submenu("文件", [
+        main.addItem(submenu("文件", gatesPlainKeys: true, [
             item("打开…", #selector(AppDelegate.openDocument(_:)), "o", [.command]),
             .separator(),
             item("重命名…", #selector(ViewerActions.renameImage(_:)), "\r", []),
@@ -26,7 +26,7 @@ enum MainMenu {
         main.addItem(submenu("编辑", [
             item("拷贝图片", #selector(ViewerActions.copy(_:)), "c", [.command]),
         ]))
-        main.addItem(submenu("显示", gatesArrowKeys: true, [
+        main.addItem(submenu("显示", gatesPlainKeys: true, [
             item("放大", #selector(ViewerActions.zoomIn(_:)), arrow(NSUpArrowFunctionKey), []),
             item("缩小", #selector(ViewerActions.zoomOut(_:)), arrow(NSDownArrowFunctionKey), []),
             item("适合窗口", #selector(ViewerActions.zoomToFit(_:)), "0", []),
@@ -42,7 +42,7 @@ enum MainMenu {
             .separator(),
             item("切换全屏", #selector(ViewerActions.toggleFullScreenMode(_:)), "f", []),
         ]))
-        main.addItem(submenu("前往", gatesArrowKeys: true, [
+        main.addItem(submenu("前往", gatesPlainKeys: true, [
             item("上一张", #selector(ViewerActions.showPrevious(_:)), arrow(NSLeftArrowFunctionKey), []),
             item("下一张", #selector(ViewerActions.showNext(_:)), arrow(NSRightArrowFunctionKey), []),
         ]))
@@ -55,8 +55,8 @@ enum MainMenu {
         return main
     }
 
-    private static func submenu(_ title: String, gatesArrowKeys: Bool = false, _ items: [NSMenuItem]) -> NSMenuItem {
-        let menu = gatesArrowKeys ? ArrowKeyGatedMenu(title: title) : NSMenu(title: title)
+    private static func submenu(_ title: String, gatesPlainKeys: Bool = false, _ items: [NSMenuItem]) -> NSMenuItem {
+        let menu = gatesPlainKeys ? PlainKeyGatedMenu(title: title) : NSMenu(title: title)
         items.forEach(menu.addItem)
         let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         holder.submenu = menu
@@ -76,24 +76,18 @@ enum MainMenu {
     }
 }
 
-/// 带有不加修饰键的方向键快捷键的菜单。禁用的菜单项仍会吞掉匹配的按键，
-/// 所以只有查看窗口是键窗口、且焦点不在文本输入里时，这些方向键才算菜单快捷键，
-/// 否则交还给键窗口（例如重命名框里移动光标）。带 ⌘ 的快捷键不受影响。
+/// 带有不加 ⌘、⌃、⌥ 的单键快捷键（字母、数字、回车、方向键）的菜单。禁用的菜单项仍会吞掉匹配的按键，
+/// 所以只有查看窗口是键窗口、且焦点不在文本输入里时，这些单键才算菜单快捷键，
+/// 否则交还给键窗口（例如在重命名框里输入字母、移动光标）。带 ⌘、⌃、⌥ 的快捷键不受影响。
 /// （NSMenuDelegate 的 menuHasKeyEquivalent 返回 false 并不能阻止菜单继续匹配自己的菜单项，所以这里改写 performKeyEquivalent。）
-final class ArrowKeyGatedMenu: NSMenu {
+final class PlainKeyGatedMenu: NSMenu {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if Self.isPlainArrow(event), !Self.viewerHasKeyboardFocus { return false }
+        if Self.isPlainKey(event), !Self.viewerHasKeyboardFocus { return false }
         return super.performKeyEquivalent(with: event)
     }
 
-    private static func isPlainArrow(_ event: NSEvent) -> Bool {
-        guard event.type == .keyDown, event.modifierFlags.intersection([.command, .control, .option]).isEmpty else {
-            return false
-        }
-        switch event.specialKey {
-        case .leftArrow?, .rightArrow?, .upArrow?, .downArrow?: return true
-        default: return false
-        }
+    private static func isPlainKey(_ event: NSEvent) -> Bool {
+        event.type == .keyDown && event.modifierFlags.intersection([.command, .control, .option]).isEmpty
     }
 
     private static var viewerHasKeyboardFocus: Bool {
