@@ -14,12 +14,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    /// 每个文件夹一个窗口：同一文件夹的多张图片只开一个窗口并显示第一张，
+    /// 文件夹已经有窗口时把它带到前面并切到请求的图片。
     func application(_ application: NSApplication, open urls: [URL]) {
+        var groups: [(folder: URL, first: URL)] = []
         for url in urls {
+            let folder = Self.folder(of: url)
+            if !groups.contains(where: { $0.folder == folder }) { groups.append((folder, url)) }
+        }
+        for group in groups {
+            if let existing = controllers.first(where: { $0.directory?.normalizedFileURL == group.folder }) {
+                existing.show(group.first)
+                existing.showWindow(nil)
+                continue
+            }
             let controller = controllers.first(where: \.isEmpty) ?? makeViewer()
-            controller.open(url)
+            controller.open(group.first)
             controller.showWindow(nil)
         }
+    }
+
+    /// 文件夹本身，或图片所在的文件夹（已规范化，用于比较）。
+    private static func folder(of url: URL) -> URL {
+        var isDirectory: ObjCBool = false
+        FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+        return (isDirectory.boolValue ? url : url.deletingLastPathComponent()).normalizedFileURL
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

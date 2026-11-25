@@ -21,6 +21,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     var onClose: (() -> Void)?
     var isEmpty: Bool { folder == nil }
+    /// 当前打开的文件夹。
+    var directory: URL? { folder?.directory }
 
     init() {
         let window = NSWindow(
@@ -99,6 +101,16 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         } catch {
             canvas.showToast(FileActions.message(for: error))
         }
+    }
+
+    /// 在已打开的文件夹里切到这张图片。传入文件夹本身时保持当前图片；
+    /// 图片不在列表里（例如打开后才新增的文件）时重新打开。
+    func show(_ url: URL) {
+        guard let folder else { return open(url) }
+        let target = url.normalizedFileURL
+        if target == folder.directory.normalizedFileURL { return }
+        guard let index = folder.files.firstIndex(where: { $0.normalizedFileURL == target }) else { return open(url) }
+        if index != folder.currentIndex { select(index) }
     }
 
     private func select(_ index: Int) {
@@ -332,6 +344,11 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     func windowDidChangeBackingProperties(_ notification: Notification) {
         if loaded != nil { render(resetZoom: true) }
     }
+}
+
+extension URL {
+    /// 规范化并解析符号链接后的文件 URL，用来判断两个 URL 是否指向同一个文件或文件夹。
+    var normalizedFileURL: URL { standardizedFileURL.resolvingSymlinksInPath() }
 }
 
 /// 窗口的根视图，接受从访达拖进来的图片或文件夹。
