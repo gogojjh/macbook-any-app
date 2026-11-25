@@ -18,6 +18,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private var loaded: ImageLoader.LoadedImage?
     /// 正在后台解码的更清晰版本的长边，避免重复请求。
     private var pendingSharpSize: Int?
+    /// 每次 showCurrent（包括保存后重新显示）加一。之前发出的解码回调代数不符，直接丢弃。
+    private var displayGeneration = 0
 
     var onClose: (() -> Void)?
     var isEmpty: Bool { folder == nil }
@@ -121,6 +123,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     /// 显示 folder.current。文件若已被外部删除，刷新列表并跳到最近的一张。
     private func showCurrent() {
+        displayGeneration += 1
+        let generation = displayGeneration
         guard let folder, let url = folder.current else { return showEmptyState() }
         guard FileManager.default.fileExists(atPath: url.path) else { return reloadFolder() }
 
@@ -130,7 +134,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         loader.maxPixelSize = Self.roundedDecodeSize(canvas.canvasLongSide)
         loader.keep(only: [url] + folder.neighbors)
         loader.load(url) { [weak self] result in
-            guard let self, self.folder?.current == url else { return }
+            guard let self, self.displayGeneration == generation, self.folder?.current == url else { return }
             self.loaded = result
             self.render(resetZoom: true)
         }
@@ -166,8 +170,9 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         let target = min(Self.roundedDecodeSize(CGFloat(needed)), current.originalLongSide)
         guard target > (pendingSharpSize ?? 0) else { return }
         pendingSharpSize = target
+        let generation = displayGeneration
         loader.loadSharper(url, maxPixelSize: target) { [weak self] result in
-            guard let self, let result, self.folder?.current == url else { return }
+            guard let self, let result, self.displayGeneration == generation, self.folder?.current == url else { return }
             self.pendingSharpSize = nil
             self.loaded = result
             self.render(resetZoom: false)

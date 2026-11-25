@@ -19,25 +19,42 @@ final class ImageLoader {
     /// 普通加载和预加载使用的长边上限（像素），由窗口控制器按画布大小设置。
     var maxPixelSize = 2048
 
+    /// 一次正在进行的普通解码，以及等它结果的回调。
+    private final class Request {
+        let generation: Int
+        var callbacks: [(LoadedImage?) -> Void]
+
+        init(generation: Int, callbacks: [(LoadedImage?) -> Void]) {
+            self.generation = generation
+            self.callbacks = callbacks
+        }
+    }
+
     private var cache: [URL: LoadedImage] = [:]
-    private var waiting: [URL: [(LoadedImage?) -> Void]] = [:]
+    private var waiting: [URL: Request] = [:]
     private var wanted: Set<URL> = []
+    /// 每个文件的代数。forget(_:) 时加一，之前开始的解码结果作废（文件内容可能已经变了）。
+    private var generations: [URL: Int] = [:]
     private let queue = DispatchQueue(label: "peek.decode", qos: .userInitiated, attributes: .concurrent)
 
+    /// 解码完成后在主线程回调。解码开始后文件被 forget(_:) 过时，结果作废，回调收到 nil。
     func load(_ url: URL, completion: @escaping (LoadedImage?) -> Void) {
         if let hit = cache[url] { return completion(hit) }
-        if waiting[url] != nil {
-            waiting[url]?.append(completion)
+        let generation = generations[url, default: 0]
+        if let request = waiting[url], request.generation == generation {
+            request.callbacks.append(completion)
             return
         }
-        waiting[url] = [completion]
+        let request = Request(generation: generation, callbacks: [completion])
+        waiting[url] = request
         let limit = maxPixelSize
         queue.async {
             let result = ImageLoader.decode(url, maxPixelSize: limit)
             DispatchQueue.main.async {
-                if let result, self.wanted.contains(url) { self.cache[url] = result }
-                let callbacks = self.waiting.removeValue(forKey: url) ?? []
-                callbacks.forEach { $0(result) }
+                if self.waiting[url] === request { self.waiting[url] = nil }
+                let fresh = self.generations[url, default: 0] == generation ? result : nil
+                if let fresh, self.wanted.contains(url) { self.cache[url] = fresh }
+                request.callbacks.forEach { $0(fresh) }
             }
         }
     }
@@ -52,17 +69,22 @@ final class ImageLoader {
         cache = cache.filter { wanted.contains($0.key) }
     }
 
+    /// 丢掉缓存，并让正在进行的解码结果作废。
     func forget(_ url: URL) {
         cache[url] = nil
+        generations[url, default: 0] += 1
     }
 
     /// 按指定长边重新解码一张更清晰的版本，并替换缓存里的旧版本。
+    /// 和 load 一样，解码期间文件被 forget(_:) 过时回调收到 nil。
     func loadSharper(_ url: URL, maxPixelSize: Int, completion: @escaping (LoadedImage?) -> Void) {
+        let generation = generations[url, default: 0]
         queue.async {
             let result = ImageLoader.decode(url, maxPixelSize: maxPixelSize)
             DispatchQueue.main.async {
-                if let result, self.wanted.contains(url) { self.cache[url] = result }
-                completion(result)
+                let fresh = self.generations[url, default: 0] == generation ? result : nil
+                if let fresh, self.wanted.contains(url) { self.cache[url] = fresh }
+                completion(fresh)
             }
         }
     }
