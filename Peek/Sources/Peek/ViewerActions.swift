@@ -11,6 +11,8 @@ import AppKit
     func zoomToActualSize(_ sender: Any?)
     func toggleZoom(_ sender: Any?)
     func togglePlayPause(_ sender: Any?)
+    func seekForward(_ sender: Any?)
+    func seekBackward(_ sender: Any?)
     func rotateClockwise(_ sender: Any?)
     func rotateCounterclockwise(_ sender: Any?)
     func flipHorizontal(_ sender: Any?)
@@ -30,6 +32,13 @@ enum KeyCommands {
     static func action(for event: NSEvent) -> Selector? {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option])
         guard modifiers.isEmpty else { return nil }
+        if event.modifierFlags.contains(.shift) {
+            switch event.specialKey {
+            case .leftArrow?: return #selector(ViewerActions.seekBackward(_:))
+            case .rightArrow?: return #selector(ViewerActions.seekForward(_:))
+            default: break
+            }
+        }
         switch event.specialKey {
         case .leftArrow?: return #selector(ViewerActions.showPrevious(_:))
         case .rightArrow?: return #selector(ViewerActions.showNext(_:))

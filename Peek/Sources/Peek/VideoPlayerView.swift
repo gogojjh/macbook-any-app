@@ -61,6 +61,17 @@ final class VideoPlayerView: AVPlayerView {
         }
     }
 
+    /// 前进（正数）或后退（负数）若干秒，不超出视频范围。返回跳到的时间（秒）。
+    func seek(by seconds: Double) -> Double? {
+        guard let player, let item = player.currentItem else { return nil }
+        var target = max(0, player.currentTime().seconds + seconds)
+        if item.duration.seconds.isFinite { target = min(target, item.duration.seconds) }
+        player.seek(
+            to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero
+        )
+        return target
+    }
+
     /// 音量加减 delta（0 到 1 之间），返回调整后的音量。
     func changeVolume(by delta: Float) -> Float {
         let volume = min(1, max(0, (player?.volume ?? 1) + delta))

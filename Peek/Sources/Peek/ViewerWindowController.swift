@@ -315,6 +315,18 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
 
     @objc func togglePlayPause(_ sender: Any?) { video.togglePlayPause() }
+
+    /// ⇧→ / ⇧← 每次跳过的秒数。
+    static let seekStep: Double = 5
+
+    @objc func seekForward(_ sender: Any?) { seek(by: Self.seekStep) }
+    @objc func seekBackward(_ sender: Any?) { seek(by: -Self.seekStep) }
+
+    private func seek(by seconds: Double) {
+        guard let time = video.seek(by: seconds) else { return }
+        let direction = seconds > 0 ? "快进" : "快退"
+        video.showToast("\(direction) \(Int(abs(seconds))) 秒  \(VideoInfo.formatDuration(time))")
+    }
     @objc func zoomToFit(_ sender: Any?) { canvas.zoomToFit() }
     @objc func zoomToActualSize(_ sender: Any?) { canvas.zoomToActualSize() }
     @objc func toggleZoom(_ sender: Any?) { canvas.toggleZoom() }
@@ -416,7 +428,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return folder.currentIndex < folder.count - 1
         case #selector(saveTransform(_:)):
             return folder?.current != nil && !transform.isIdentity
-        case #selector(togglePlayPause(_:)):
+        case #selector(togglePlayPause(_:)), #selector(seekForward(_:)), #selector(seekBackward(_:)):
             return isShowingVideo
         case #selector(zoomIn(_:)), #selector(zoomOut(_:)):
             // 视频里 ↑ / ↓ 调节音量，菜单标题跟着变。
