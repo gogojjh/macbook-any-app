@@ -10,8 +10,11 @@ final class ImageCanvasView: NSScrollView {
     private let toast = NSTextField(labelWithString: "")
     private var toastTimer: Timer?
 
-    /// 为 true 时窗口大小变化后自动重新适合窗口。
-    private(set) var isFitting = true
+    /// 为 true 时窗口大小变化后自动重新适合窗口。适合窗口时放大用平滑插值，
+    /// 手动放大时用最近邻，方便看清单个像素。
+    private(set) var isFitting = true {
+        didSet { imageView.layer?.magnificationFilter = isFitting ? .linear : .nearest }
+    }
     /// 原图按方向和用户变换校正后的像素尺寸。
     private(set) var pixelSize: CGSize = .zero
 
@@ -111,7 +114,8 @@ final class ImageCanvasView: NSScrollView {
         guard hasImage, pixelSize.width > 0, pixelSize.height > 0 else { return }
         let available = contentSize
         let points = pointSize(of: pixelSize)
-        let scale = min(available.width / points.width, available.height / points.height, 1)
+        // 小图也放大到填满窗口（最多放大到 maxMagnification）。
+        let scale = min(available.width / points.width, available.height / points.height)
         magnification = scale
         onMagnificationChange?()
     }
@@ -181,7 +185,7 @@ final class PanningImageView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.contentsGravity = .resize
-        layer?.magnificationFilter = .nearest
+        layer?.magnificationFilter = .linear
         layer?.minificationFilter = .trilinear
     }
 

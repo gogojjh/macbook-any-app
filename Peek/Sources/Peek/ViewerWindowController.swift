@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import PeekCore
 
@@ -7,6 +8,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private static let infoKey = "showInfo"
 
     private let canvas = ImageCanvasView()
+    private let video = VideoPlayerView()
     private let thumbnails = ThumbnailStripView()
     private let infoPanel = InfoPanelView()
     private let emptyLabel = NSTextField(labelWithString: "把图片或文件夹拖到这里，或按 ⌘O 打开")
@@ -51,11 +53,25 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         let root = DropView()
         root.onDrop = { [weak self] url in self?.open(url) }
 
-        let top = NSStackView(views: [canvas, infoPanel])
+        // 画布和视频播放器叠在同一个位置，按当前文件类型显示其中一个。
+        let media = NSView()
+        for view in [canvas, video] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            media.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.topAnchor.constraint(equalTo: media.topAnchor),
+                view.bottomAnchor.constraint(equalTo: media.bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: media.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: media.trailingAnchor),
+            ])
+        }
+        video.isHidden = true
+
+        let top = NSStackView(views: [media, infoPanel])
         top.orientation = .horizontal
         top.spacing = 0
         top.distribution = .fill
-        canvas.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        media.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let column = NSStackView(views: [top, thumbnails])
         column.orientation = .vertical
@@ -80,6 +96,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             emptyLabel.centerYAnchor.constraint(equalTo: root.centerYAnchor),
         ])
 
+        UserDefaults.standard.register(defaults: [Self.thumbnailsKey: true])
         thumbnails.isHidden = !UserDefaults.standard.bool(forKey: Self.thumbnailsKey)
         infoPanel.isHidden = !UserDefaults.standard.bool(forKey: Self.infoKey)
         thumbnails.onSelect = { [weak self] index in self?.select(index) }
@@ -131,17 +148,65 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         updateChrome()
         loaded = nil
         pendingSharpSize = nil
+        thumbnails.select(folder.currentIndex)
+        // 视频不经过图片解码器，预加载也只针对图片。
+        let neighborImages = folder.neighbors.filter { !SupportedTypes.isVideo($0) }
+        loader.keep(only: SupportedTypes.isVideo(url) ? neighborImages : [url] + neighborImages)
+        loader.preload(neighborImages)
+        if SupportedTypes.isVideo(url) { return showVideo(url, generation: generation) }
+
+        video.stop()
+        video.isHidden = true
+        canvas.isHidden = false
         loader.maxPixelSize = Self.roundedDecodeSize(canvas.canvasLongSide)
-        loader.keep(only: [url] + folder.neighbors)
         loader.load(url) { [weak self] result in
             guard let self, self.displayGeneration == generation, self.folder?.current == url else { return }
             self.loaded = result
             self.render(resetZoom: true)
+            if result?.isAnimated == true { self.animate(url, generation: generation) }
         }
-        loader.preload(folder.neighbors)
         let rows = ImageMetadata.read(from: url)?.displayRows(fileName: url.lastPathComponent)
         infoPanel.show(rows ?? [InfoRow(label: "文件名", value: url.lastPathComponent)])
-        thumbnails.select(folder.currentIndex)
+    }
+
+    /// 逐帧播放动图（GIF、APNG、WebP）。每帧都套用当前的旋转和翻转。
+    /// 切换到别的文件、重新显示（代数变化）或窗口关闭后停止。
+    private func animate(_ url: URL, generation: Int) {
+        // 回调在主线程，按文件里的帧间隔和循环次数播放。
+        CGAnimateImageAtURLWithBlock(url as CFURL, nil) { [weak self] _, frame, stop in
+            guard let self, self.displayGeneration == generation, self.folder?.current == url else {
+                stop.pointee = true
+                return
+            }
+            let image = self.transform.isIdentity ? frame : self.transform.apply(to: frame)
+            if let image { self.canvas.replaceImage(image) }
+        }
+    }
+
+    private var isShowingVideo: Bool { !video.isHidden }
+
+    /// 显示并自动播放视频。时长和画面尺寸在后台读出后补进信息面板。
+    private func showVideo(_ url: URL, generation: Int) {
+        canvas.showPlaceholder("")
+        canvas.isHidden = true
+        video.isHidden = false
+        video.play(url)
+
+        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+        var info = VideoInfo(fileSize: fileSize)
+        infoPanel.show(info.displayRows(fileName: url.lastPathComponent))
+        Task { @MainActor [weak self] in
+            let asset = AVURLAsset(url: url)
+            info.duration = try? await asset.load(.duration).seconds
+            if let track = try? await asset.loadTracks(withMediaType: .video).first,
+               let (size, rotation) = try? await track.load(.naturalSize, .preferredTransform) {
+                // 竖拍的视频靠 preferredTransform 旋转，按旋转后的尺寸显示。
+                let shown = size.applying(rotation)
+                info.pixelSize = PixelSize(width: Int(abs(shown.width)), height: Int(abs(shown.height)))
+            }
+            guard let self, self.displayGeneration == generation, self.folder?.current == url else { return }
+            self.infoPanel.show(info.displayRows(fileName: url.lastPathComponent))
+        }
     }
 
     /// 把解码好的图片按当前变换显示出来。
@@ -162,7 +227,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     /// 显示尺寸超过已解码的分辨率时（放大或把窗口拉大），在后台解码更清晰的版本并替换。
     private func upgradeResolutionIfNeeded() {
-        guard let url = folder?.current, let current = loaded else { return }
+        // 动图逐帧播放的是原尺寸帧，不需要更清晰的版本。
+        guard let url = folder?.current, let current = loaded, !current.isAnimated else { return }
         let needed = Int(canvas.displayedLongSide.rounded(.up))
         guard CGFloat(needed) > CGFloat(current.decodedLongSide) * 1.05,
               current.decodedLongSide < current.originalLongSide
@@ -199,6 +265,9 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private func showEmptyState() {
         folder = nil
         loaded = nil
+        video.stop()
+        video.isHidden = true
+        canvas.isHidden = false
         transform = .identity
         canvas.showPlaceholder("")
         thumbnails.reload(files: [], selected: nil)
@@ -236,8 +305,16 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         showCurrent()
     }
 
-    @objc func zoomIn(_ sender: Any?) { canvas.zoomIn() }
-    @objc func zoomOut(_ sender: Any?) { canvas.zoomOut() }
+    // 视频里 ↑ / ↓ 调节音量。
+    @objc func zoomIn(_ sender: Any?) { isShowingVideo ? changeVolume(by: 0.1) : canvas.zoomIn() }
+    @objc func zoomOut(_ sender: Any?) { isShowingVideo ? changeVolume(by: -0.1) : canvas.zoomOut() }
+
+    private func changeVolume(by delta: Float) {
+        let volume = video.changeVolume(by: delta)
+        video.showToast("音量 \(Int((volume * 100).rounded()))%")
+    }
+
+    @objc func togglePlayPause(_ sender: Any?) { video.togglePlayPause() }
     @objc func zoomToFit(_ sender: Any?) { canvas.zoomToFit() }
     @objc func zoomToActualSize(_ sender: Any?) { canvas.zoomToActualSize() }
     @objc func toggleZoom(_ sender: Any?) { canvas.toggleZoom() }
@@ -339,7 +416,14 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return folder.currentIndex < folder.count - 1
         case #selector(saveTransform(_:)):
             return folder?.current != nil && !transform.isIdentity
-        case #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(zoomToFit(_:)),
+        case #selector(togglePlayPause(_:)):
+            return isShowingVideo
+        case #selector(zoomIn(_:)), #selector(zoomOut(_:)):
+            // 视频里 ↑ / ↓ 调节音量，菜单标题跟着变。
+            let zoomingIn = menuItem.action == #selector(zoomIn(_:))
+            menuItem.title = isShowingVideo ? (zoomingIn ? "音量加大" : "音量减小") : (zoomingIn ? "放大" : "缩小")
+            return isShowingVideo || loaded != nil
+        case #selector(zoomToFit(_:)),
              #selector(zoomToActualSize(_:)), #selector(rotateClockwise(_:)),
              #selector(rotateCounterclockwise(_:)), #selector(flipHorizontal(_:)), #selector(flipVertical(_:)):
             return loaded != nil
@@ -351,6 +435,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     // MARK: NSWindowDelegate
 
     func windowWillClose(_ notification: Notification) {
+        video.stop()
         onClose?()
     }
 

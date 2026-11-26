@@ -11,6 +11,8 @@ final class ImageLoader {
         let image: CGImage
         /// 原图按方向校正后的像素尺寸。
         let pixelSize: CGSize
+        /// 多帧的 GIF、APNG 或 WebP，需要逐帧播放。
+        var isAnimated = false
 
         var decodedLongSide: Int { max(image.width, image.height) }
         var originalLongSide: Int { Int(max(pixelSize.width, pixelSize.height)) }
@@ -108,6 +110,7 @@ final class ImageLoader {
             kCGImageSourceThumbnailMaxPixelSize: min(maxPixelSize, longSide),
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return LoadedImage(image: image, pixelSize: CGSize(width: size.width, height: size.height))
+        let animated = SupportedTypes.mayBeAnimated(url) && CGImageSourceGetCount(source) > 1
+        return LoadedImage(image: image, pixelSize: CGSize(width: size.width, height: size.height), isAnimated: animated)
     }
 }

@@ -31,6 +31,7 @@ enum MainMenu {
             item("缩小", #selector(ViewerActions.zoomOut(_:)), arrow(NSDownArrowFunctionKey), []),
             item("适合窗口", #selector(ViewerActions.zoomToFit(_:)), "0", []),
             item("实际大小", #selector(ViewerActions.zoomToActualSize(_:)), "1", []),
+            item("播放/暂停", #selector(ViewerActions.togglePlayPause(_:)), " ", []),
             .separator(),
             item("顺时针旋转", #selector(ViewerActions.rotateClockwise(_:)), "r", []),
             item("逆时针旋转", #selector(ViewerActions.rotateCounterclockwise(_:)), "R", [.shift]),

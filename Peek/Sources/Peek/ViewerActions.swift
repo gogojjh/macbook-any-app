@@ -10,6 +10,7 @@ import AppKit
     func zoomToFit(_ sender: Any?)
     func zoomToActualSize(_ sender: Any?)
     func toggleZoom(_ sender: Any?)
+    func togglePlayPause(_ sender: Any?)
     func rotateClockwise(_ sender: Any?)
     func rotateCounterclockwise(_ sender: Any?)
     func flipHorizontal(_ sender: Any?)
@@ -38,6 +39,7 @@ enum KeyCommands {
         default: break
         }
         switch event.charactersIgnoringModifiers {
+        case " ": return #selector(ViewerActions.togglePlayPause(_:))
         case "0": return #selector(ViewerActions.zoomToFit(_:))
         case "1": return #selector(ViewerActions.zoomToActualSize(_:))
         case "r": return #selector(ViewerActions.rotateClockwise(_:))

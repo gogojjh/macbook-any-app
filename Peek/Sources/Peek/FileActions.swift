@@ -18,7 +18,8 @@ enum FileActions {
         pasteboard.clearContents()
         let item = NSPasteboardItem()
         item.setString(url.absoluteString, forType: .fileURL)
-        if let type = UTType(filenameExtension: url.pathExtension), let data = try? Data(contentsOf: url) {
+        // 视频只拷贝文件本身，不把整段视频读进剪贴板。
+        if !SupportedTypes.isVideo(url), let type = UTType(filenameExtension: url.pathExtension), let data = try? Data(contentsOf: url) {
             item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier))
             if type != .jpeg, type != .png, let image = displayed {
                 let rep = NSBitmapImageRep(cgImage: image)

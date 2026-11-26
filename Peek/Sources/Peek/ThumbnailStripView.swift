@@ -1,5 +1,7 @@
+import AVFoundation
 import AppKit
 import ImageIO
+import PeekCore
 
 /// 底部的横向缩略图条。只为可见的格子生成缩略图，几千张图也不卡。
 final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSCollectionViewDelegate {
@@ -82,17 +84,19 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
         let url = files[indexPath.item]
         thumb.url = url
         thumb.toolTip = url.lastPathComponent
+        thumb.isVideo = SupportedTypes.isVideo(url)
         if let cached = cache.object(forKey: url as NSURL) {
             thumb.thumbnail = cached
         } else {
             thumb.thumbnail = nil
             let size = Int(Self.itemSize.width * (window?.backingScaleFactor ?? 2))
             queue.async { [weak self] in
-                let image = Self.makeThumbnail(url, maxPixelSize: size)
-                DispatchQueue.main.async {
-                    guard let self, let image else { return }
-                    self.cache.setObject(image, forKey: url as NSURL)
-                    if thumb.url == url { thumb.thumbnail = image }
+                Self.makeThumbnail(url, maxPixelSize: size) { image in
+                    DispatchQueue.main.async {
+                        guard let self, let image else { return }
+                        self.cache.setObject(image, forKey: url as NSURL)
+                        if thumb.url == url { thumb.thumbnail = image }
+                    }
                 }
             }
         }
@@ -109,14 +113,25 @@ final class ThumbnailStripView: NSScrollView, NSCollectionViewDataSource, NSColl
         onSelect?(index)
     }
 
-    private static func makeThumbnail(_ url: URL, maxPixelSize: Int) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    /// 图片在当前线程同步生成。视频取第 1 秒附近的一帧（太短的视频取第一帧），异步返回。
+    private static func makeThumbnail(_ url: URL, maxPixelSize: Int, completion: @escaping (CGImage?) -> Void) {
+        if SupportedTypes.isVideo(url) {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: maxPixelSize, height: maxPixelSize)
+            generator.generateCGImageAsynchronously(for: CMTime(seconds: 1, preferredTimescale: 600)) { image, _, _ in
+                if let image { return completion(image) }
+                generator.generateCGImageAsynchronously(for: .zero) { image, _, _ in completion(image) }
+            }
+            return
+        }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return completion(nil) }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
         ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        completion(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary))
     }
 }
 
@@ -134,10 +149,14 @@ final class NonFocusingCollectionView: NSCollectionView {
     }
 }
 
-/// 缩略图格子：选中时加白色描边。
+/// 缩略图格子：选中时加白色描边，视频在中间显示播放标记。
 final class ThumbnailItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("ThumbnailItem")
+    private let playBadge = NSImageView()
     var url: URL?
+    var isVideo = false {
+        didSet { playBadge.isHidden = !isVideo }
+    }
     var toolTip: String? {
         didSet { view.toolTip = toolTip }
     }
@@ -154,6 +173,18 @@ final class ThumbnailItem: NSCollectionViewItem {
         view.layer?.cornerRadius = 4
         view.layer?.masksToBounds = true
         view.layer?.borderColor = NSColor.white.cgColor
+
+        let config = NSImage.SymbolConfiguration(pointSize: 18, weight: .bold)
+        playBadge.image = NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: "视频")?
+            .withSymbolConfiguration(config)
+        playBadge.contentTintColor = NSColor(white: 1, alpha: 0.9)
+        playBadge.isHidden = true
+        playBadge.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(playBadge)
+        NSLayoutConstraint.activate([
+            playBadge.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            playBadge.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
         self.view = view
     }
 
