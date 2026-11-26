@@ -16,6 +16,13 @@ final class VideoPlayerView: AVPlayerView {
         layer?.backgroundColor = ImageCanvasView.background.cgColor
         UserDefaults.standard.register(defaults: [Self.volumeKey: 1.0])
 
+        // 画面本身会吞掉鼠标按下，所以在画面和控制条之间垫一层，按住画面拖动移动窗口。
+        if let overlay = contentOverlayView {
+            let drag = WindowDragView(frame: overlay.bounds)
+            drag.autoresizingMask = [.width, .height]
+            overlay.addSubview(drag)
+        }
+
         // 提示放在顶部，避开底部的控制条。
         toast.font = .systemFont(ofSize: 13)
         toast.textColor = .white
@@ -88,5 +95,14 @@ final class VideoPlayerView: AVPlayerView {
         toastTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
             NSAnimationContext.runAnimationGroup { _ in self?.toast.animator().alphaValue = 0 }
         }
+    }
+}
+
+/// 按住拖动移动窗口的透明视图。
+final class WindowDragView: NSView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
     }
 }

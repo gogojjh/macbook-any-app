@@ -171,9 +171,15 @@ final class CenteringClipView: NSClipView {
         if rect.height > size.height { rect.origin.y = (size.height - rect.height) / 2 }
         return rect
     }
+
+    /// 图片四周的空白处按住拖动，移动窗口。
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
 }
 
-/// 画布的文档视图：绘制图片，处理拖动平移、双击和单键快捷键。
+/// 画布的文档视图：绘制图片，处理拖动、双击和单键快捷键。
+/// 图片比窗口大时拖动平移图片，图片完整显示时拖动移动窗口。
 final class PanningImageView: NSView {
     var image: CGImage? {
         didSet { layer?.contents = image }
@@ -205,8 +211,18 @@ final class PanningImageView: NSView {
             NSApp.sendAction(#selector(ViewerActions.toggleZoom(_:)), to: nil, from: self)
             return
         }
+        guard canPan else {
+            window?.performDrag(with: event)
+            return
+        }
         dragStart = event.locationInWindow
         NSCursor.closedHand.push()
+    }
+
+    /// 图片超出可见区域时才能平移。两者都在文档坐标里，放大倍率不影响比较。
+    private var canPan: Bool {
+        guard let clip = superview as? NSClipView else { return false }
+        return frame.width > clip.bounds.width + 0.5 || frame.height > clip.bounds.height + 0.5
     }
 
     override func mouseDragged(with event: NSEvent) {
