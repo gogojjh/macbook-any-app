@@ -51,7 +51,8 @@ launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "已启动 peek-agent，日志在 ~/Library/Logs/peek-agent.log"
 
-# 在每个主机条目的 Host 行之后加一行 RemoteForward，已经有的跳过。
+# 在每个主机条目里加一行 RemoteForward。直接用 IP 登录（ssh jjiao@10.42.0.1）不会匹配别名条目，
+# 所以再为这些条目的 HostName 加一个只含转发的条目。已经有的跳过。
 CONFIG="$HOME/.ssh/config"
 BACKUP="$CONFIG.peek-backup-$(date +%Y%m%d%H%M%S)"
 cp "$CONFIG" "$BACKUP"
@@ -60,22 +61,49 @@ import re, sys
 path, port, hosts = sys.argv[1], sys.argv[2], sys.argv[3:]
 lines = open(path).read().splitlines(keepends=True)
 forward = f"RemoteForward 127.0.0.1:{port} 127.0.0.1:{port}"
-output, current, changed = [], None, []
-for number, line in enumerate(lines):
-    match = re.match(r"\s*Host\s+(.+)", line, re.IGNORECASE)
+
+# 按 Host/Match 行切成条目：(模式列表, 起始行, 结束行)
+blocks, start, patterns = [], None, None
+for number, line in enumerate(lines + ["Host \n"]):
+    match = re.match(r"\s*(Host|Match)\s+(.*)", line, re.IGNORECASE)
     if match:
-        current = match.group(1).split()
+        if start is not None:
+            blocks.append((patterns, start, number))
+        start = number
+        patterns = match.group(2).split() if match.group(1).lower() == "host" else []
+
+def forwards(block):
+    return any(f"127.0.0.1:{port}" in line for line in lines[block[1]:block[2]])
+
+def option(block, key):
+    for line in lines[block[1] + 1:block[2]]:
+        found = re.match(rf"\s*{key}\s+(\S+)", line, re.IGNORECASE)
+        if found:
+            return found.group(1)
+
+insert, changed, addresses = {}, [], []
+for block in blocks:
+    if len(block[0]) == 1 and block[0][0] in hosts:
+        if not forwards(block):
+            insert[block[1]] = f"  {forward}\n"
+            changed.append(block[0][0])
+        address = option(block, "HostName")
+        if address and address not in addresses:
+            addresses.append(address)
+covered = {pattern for block in blocks if forwards(block) for pattern in block[0]}
+uncovered = [address for address in addresses if address not in covered]
+
+output = []
+for number, line in enumerate(lines):
     output.append(line)
-    if match and len(current) == 1 and current[0] in hosts:
-        block = []
-        for following in lines[number + 1:]:
-            if re.match(r"\s*(Host|Match)\s", following, re.IGNORECASE):
-                break
-            block.append(following)
-        if not any(f"127.0.0.1:{port}" in entry for entry in block):
-            output.append(f"  {forward}\n")
-            changed.append(current[0])
-missing = [host for host in hosts if not any(re.match(rf"\s*Host\s+{re.escape(host)}\s*$", l, re.IGNORECASE) for l in lines)]
+    if number in insert:
+        output.append(insert[number])
+if uncovered:
+    if output and not output[-1].endswith("\n"):
+        output.append("\n")
+    output.append(f"\n# Peek：直接用 IP 登录时也转发到 Mac 上的 peek-agent\nHost {' '.join(uncovered)}\n  {forward}\n")
+    changed += uncovered
+missing = [host for host in hosts if not any(block[0] == [host] for block in blocks)]
 open(path, "w").write("".join(output))
 print("已在 ~/.ssh/config 加上端口转发：" + ("、".join(changed) if changed else "无需修改"))
 if missing:
