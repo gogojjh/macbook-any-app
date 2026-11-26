@@ -15,6 +15,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private let loader = ImageLoader()
 
     private var folder: ImageFolder?
+    /// 监视当前文件夹，外部新增或删除文件时刷新列表。
+    private var watcher: DirectoryWatcher?
     private var transform = ImageTransform.identity
     /// 当前图片解码后的版本（未应用用户变换）。
     private var loaded: ImageLoader.LoadedImage?
@@ -112,6 +114,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     func open(_ url: URL) {
         do {
             folder = try ImageFolder(opening: url)
+            watch(folder?.directory)
             emptyLabel.isHidden = true
             transform = .identity
             thumbnails.reload(files: folder?.files ?? [], selected: folder?.currentIndex)
@@ -262,8 +265,32 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         if folder?.isEmpty ?? true { showEmptyState() } else { showCurrent() }
     }
 
+    private func watch(_ directory: URL?) {
+        guard watcher?.directory != directory else { return }
+        watcher = directory.flatMap { DirectoryWatcher($0) { [weak self] in self?.folderDidChange() } }
+    }
+
+    /// 文件夹内容变了：列表有变化才刷新。当前文件还在时不重新显示，正在播放的视频不受影响。
+    private func folderDidChange() {
+        guard var updated = folder else { return }
+        let current = updated.current
+        updated.refresh()
+        guard updated.files != folder?.files else { return }
+        folder = updated
+        thumbnails.reload(files: updated.files, selected: updated.currentIndex)
+        if updated.isEmpty {
+            showEmptyState()
+        } else if updated.current != current {
+            transform = .identity
+            showCurrent()
+        } else {
+            updateChrome()
+        }
+    }
+
     private func showEmptyState() {
         folder = nil
+        watch(nil)
         loaded = nil
         video.stop()
         video.isHidden = true

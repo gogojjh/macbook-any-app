@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""peek：打开图片、视频或文件夹。
+
+- ssh 登录时（包括 VS Code Remote-SSH 的终端），通过 ssh 隧道发到 Mac，用 Mac 上的 Peek 打开。
+- 在 Ubuntu 桌面的终端里，打开 Ubuntu 桌面版 Peek。
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+# 安装后所有文件在同一个目录。在仓库里运行时，共用模块在 ../remote。
+sys.path[:0] = [str(HERE), str(HERE.parent / "remote")]
+
+import peekremote  # noqa: E402
+
+SESSION_VARIABLES = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
+
+
+def resolve(argument: str | None) -> tuple[str, str]:
+    """返回（文件夹，目标文件名）。传入文件夹时目标是第一个文件。"""
+    path = os.path.abspath(argument or ".")
+    if os.path.isdir(path):
+        names = peekremote.scan(path)
+        if not names:
+            sys.exit(f"peek: {path} 里没有可显示的图片或视频")
+        return path, names[0]
+    if not os.path.isfile(path):
+        sys.exit(f"peek: 找不到 {path}")
+    if not peekremote.is_supported(path):
+        sys.exit(f"peek: 不支持这种格式：{os.path.basename(path)}")
+    return os.path.dirname(path), os.path.basename(path)
+
+
+def in_remote_session() -> bool:
+    if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_CLIENT"):
+        return True
+    # VS Code Remote-SSH 的终端不一定带 SSH_ 变量，但没有图形界面。
+    has_display = os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    return bool(os.environ.get("VSCODE_IPC_HOOK_CLI")) and not has_display
+
+
+def open_on_mac(directory: str, target: str) -> int:
+    token = peekremote.read_token(peekremote.default_token_path())
+    if not token:
+        print(f"peek: 没有口令文件 {peekremote.default_token_path()}，请在 Mac 上运行 Peek/linux/install.sh", file=sys.stderr)
+        return 1
+
+    def go_background(remaining: int) -> None:
+        if remaining:
+            print(f"已在 Mac 上打开 {target}，后台继续同步同文件夹的 {remaining} 个文件")
+        else:
+            print(f"已在 Mac 上打开 {target}")
+        sys.stdout.flush()
+        if remaining and os.fork() > 0:
+            os._exit(0)
+        if remaining:
+            # 子进程：脱离终端，继续发送其余文件。
+            os.setsid()
+            devnull = os.open(os.devnull, os.O_RDWR)
+            for descriptor in (0, 1, 2):
+                os.dup2(devnull, descriptor)
+
+    try:
+        peekremote.push(directory, target, token, on_target_ready=go_background)
+    except ConnectionRefusedError:
+        print(
+            "peek: 连不上 Mac。请确认：\n"
+            f"  1. Mac 的 ~/.ssh/config 里这台主机有 RemoteForward 127.0.0.1:{peekremote.PORT} 127.0.0.1:{peekremote.PORT}，"
+            "并且是在加上之后登录的\n"
+            "  2. Mac 上的 peek-agent 在运行（launchctl list | grep peek）\n"
+            "想在 Ubuntu 桌面上打开，加 --local。",
+            file=sys.stderr,
+        )
+        return 1
+    except (peekremote.ProtocolError, OSError) as error:
+        print(f"peek: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def desktop_environment() -> dict:
+    """当前环境没有图形界面时（例如 ssh 登录），借用本用户桌面会话的环境变量。"""
+    environment = dict(os.environ)
+    if environment.get("DISPLAY") or environment.get("WAYLAND_DISPLAY"):
+        return environment
+    for process in ("gnome-shell", "plasmashell", "xfce4-session"):
+        result = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", process], capture_output=True, text=True)
+        for pid in result.stdout.split():
+            try:
+                raw = Path(f"/proc/{pid}/environ").read_bytes()
+            except OSError:
+                continue
+            for entry in raw.split(b"\0"):
+                key, _, value = entry.decode(errors="replace").partition("=")
+                if key in SESSION_VARIABLES and value:
+                    environment[key] = value
+            if environment.get("DISPLAY") or environment.get("WAYLAND_DISPLAY"):
+                return environment
+    return environment
+
+
+def open_locally(directory: str, target: str) -> int:
+    environment = desktop_environment()
+    if not (environment.get("DISPLAY") or environment.get("WAYLAND_DISPLAY")):
+        print("peek: 找不到图形界面。请先在这台机器上登录桌面。", file=sys.stderr)
+        return 1
+    subprocess.Popen(
+        [sys.executable, str(HERE / "peek_gtk.py"), os.path.join(directory, target)],
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="peek", description="打开图片、视频或文件夹。ssh 登录时用 Mac 上的 Peek 打开。")
+    parser.add_argument("path", nargs="?", help="图片、视频或文件夹，默认是当前文件夹")
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--local", action="store_true", help="在这台机器的桌面上打开")
+    where.add_argument("--mac", action="store_true", help="发到 Mac 上打开")
+    args = parser.parse_args()
+
+    directory, target = resolve(args.path)
+    if args.mac or (not args.local and in_remote_session()):
+        return open_on_mac(directory, target)
+    return open_locally(directory, target)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

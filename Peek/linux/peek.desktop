@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Peek
+GenericName=看图
+Comment=看图片和视频，左右键切换同文件夹的文件
+Exec=python3 @PEEK_DIR@/peek_gtk.py %f
+Icon=image-x-generic
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/bmp;image/tiff;image/heic;image/heif;video/mp4;video/quicktime;video/x-m4v;
+StartupWMClass=local.peek.Peek
