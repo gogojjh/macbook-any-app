@@ -22,6 +22,22 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var holdTimer: Timer?
     private var phase = Phase.idle
     private var lastResult: String?
+    // 浮窗逐句预览，只在录音期间使用。
+    private var previewTimer: Timer?
+    private var segmenter = PauseSegmenter()
+    private var preview = LivePreview()
+    private var previewPipeline = TextPipeline()
+    /// 已经喂给 segmenter 的采样数。
+    private var fedCount = 0
+    /// 下一段预览识别的起点。
+    private var segmentStart = 0
+    /// 已经找到、还没送去识别的最新切分点。
+    private var pendingCut: Int?
+    private var previewBusy = false
+    /// 每次开始和结束录音都加一，识别结果回来时编号变了就丢掉。
+    private var recordingID = 0
+    /// 松开 Fn 时浮窗里的预览文字，识别期间重新显示“识别中”浮标时沿用。
+    private var recognizingText: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
@@ -103,7 +119,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 indicator.showMessage("上一句还在识别，请稍后再说", seconds: 2)
                 // 提示消失后，如果还在识别，把“识别中”浮标放回来。
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                    if self?.phase == .recognizing { self?.indicator.showRecognizing() }
+                    guard let self, self.phase == .recognizing else { return }
+                    self.indicator.showRecognizing(text: self.recognizingText)
                 }
             }
             return
@@ -132,10 +149,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         phase = .recording
         indicator.showRecording()
         updateStatusIcon()
+        startPreview()
     }
 
     private func stopRecording() {
         guard phase == .recording else { return }
+        recognizingText = preview.text.isEmpty ? nil : preview.display()
+        stopPreview()
         let samples = recorder.stop()
         // 不到 0.3 秒或没有说话声时不识别。
         guard samples.count >= 4800, SpeechDetector.hasSpeech(samples) else {
@@ -143,7 +163,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         phase = .recognizing
-        indicator.showRecognizing()
+        indicator.showRecognizing(text: recognizingText)
         updateStatusIcon()
         let pipeline = settings.makePipeline()
         Task {
@@ -162,6 +182,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func cancelRecording() {
         guard phase == .recording else { return }
+        stopPreview()
         _ = recorder.stop()
         finish()
     }
@@ -174,6 +195,60 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             indicator.hide()
         }
         updateStatusIcon()
+    }
+
+    // MARK: 浮窗预览
+
+    private func startPreview() {
+        recordingID += 1
+        segmenter = PauseSegmenter()
+        preview = LivePreview()
+        previewPipeline = settings.makePipeline()
+        fedCount = 0
+        segmentStart = 0
+        pendingCut = nil
+        previewBusy = false
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pollPreview() }
+        }
+        // .common 模式下打开菜单时也照常运行。
+        RunLoop.main.add(timer, forMode: .common)
+        previewTimer = timer
+    }
+
+    /// 停掉定时器并作废还没回来的预览结果。
+    private func stopPreview() {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        recordingID += 1
+    }
+
+    private func pollPreview() {
+        guard phase == .recording else { return }
+        let fresh = recorder.samples(from: fedCount)
+        fedCount += fresh.count
+        if let cut = segmenter.append(fresh).last { pendingCut = cut }
+        recognizePendingSegment()
+    }
+
+    /// 同一时间最多识别一段。识别期间新出现的切分点会合并，等这一段完成后一起识别。
+    private func recognizePendingSegment() {
+        guard !previewBusy, let cut = pendingCut else { return }
+        pendingCut = nil
+        let segment = recorder.samples(in: segmentStart..<cut)
+        segmentStart = cut
+        guard SpeechDetector.hasSpeech(segment) else { return }
+        previewBusy = true
+        let id = recordingID
+        let pipeline = previewPipeline
+        Task {
+            let text = (try? await service.recognize(segment)).map(pipeline.process) ?? ""
+            guard id == recordingID else { return }
+            previewBusy = false
+            preview.append(text)
+            if !preview.text.isEmpty { indicator.showPreview(preview.display()) }
+            recognizePendingSegment()
+        }
     }
 
     // MARK: 菜单

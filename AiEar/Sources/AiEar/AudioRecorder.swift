@@ -52,6 +52,16 @@ final class AudioRecorder: @unchecked Sendable {
         }
     }
 
+    /// 不停止录音，返回下标 index 之后已经录到的采样。
+    func samples(from index: Int) -> [Float] {
+        lock.withLock { index < samples.count ? Array(samples[index...]) : [] }
+    }
+
+    /// 不停止录音，返回指定范围内已经录到的采样，超出的部分忽略。
+    func samples(in range: Range<Int>) -> [Float] {
+        lock.withLock { Array(samples[range.clamped(to: 0..<samples.count)]) }
+    }
+
     /// 在音频线程上调用。
     private func append(_ buffer: AVAudioPCMBuffer, converter: AVAudioConverter) {
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate) + 32

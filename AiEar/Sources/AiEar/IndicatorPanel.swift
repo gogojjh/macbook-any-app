@@ -65,8 +65,16 @@ final class IndicatorPanel {
         meter.doubleValue = Double(level)
     }
 
-    func showRecognizing() {
-        show(symbol: "waveform", text: "识别中", showsMeter: false, seconds: nil)
+    /// text 是已经显示的预览文字，传入时代替“识别中”。
+    func showRecognizing(text: String? = nil) {
+        show(symbol: "waveform", text: text ?? "识别中", showsMeter: false, seconds: nil)
+    }
+
+    /// 录音时在音量条右侧显示预览文字。不改变图标和音量条，浮窗留在原来的屏幕上。
+    func showPreview(_ text: String) {
+        label.stringValue = text
+        label.isHidden = text.isEmpty
+        place(on: panel.screen)
     }
 
     func showMessage(_ text: String, seconds: TimeInterval = 3) {
@@ -87,17 +95,21 @@ final class IndicatorPanel {
 
         // 放在鼠标所在屏幕的下方中间。
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        let size = stack.fittingSize
-        if let area = screen?.visibleFrame {
-            panel.setFrame(NSRect(x: area.midX - size.width / 2, y: area.minY + 80, width: size.width, height: size.height), display: true)
-        }
-        panel.orderFrontRegardless()
+        place(on: NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)
 
         if let seconds {
             let work = DispatchWorkItem { [weak self] in self?.panel.orderOut(nil) }
             hideWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
         }
+    }
+
+    /// 按内容大小放到 screen 的下方中间并显示。
+    private func place(on screen: NSScreen?) {
+        let size = stack.fittingSize
+        if let area = (screen ?? NSScreen.main)?.visibleFrame {
+            panel.setFrame(NSRect(x: area.midX - size.width / 2, y: area.minY + 80, width: size.width, height: size.height), display: true)
+        }
+        panel.orderFrontRegardless()
     }
 }
