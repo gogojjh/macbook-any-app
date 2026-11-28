@@ -22,17 +22,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var holdTimer: Timer?
     private var phase = Phase.idle
     private var lastResult: String?
-    // 浮窗逐句预览，只在录音期间使用。
+    // 浮窗实时预览，只在录音期间使用。
     private var previewTimer: Timer?
     private var segmenter = PauseSegmenter()
+    private var scheduler = PreviewScheduler()
     private var preview = LivePreview()
     private var previewPipeline = TextPipeline()
-    /// 已经喂给 segmenter 的采样数。
+    /// 已经喂给 segmenter 的采样数，也就是目前录到的采样数。
     private var fedCount = 0
-    /// 下一段预览识别的起点。
-    private var segmentStart = 0
-    /// 已经找到、还没送去识别的最新切分点。
-    private var pendingCut: Int?
     private var previewBusy = false
     /// 每次开始和结束录音都加一，识别结果回来时编号变了就丢掉。
     private var recordingID = 0
@@ -154,7 +151,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func stopRecording() {
         guard phase == .recording else { return }
-        recognizingText = preview.text.isEmpty ? nil : preview.display()
+        recognizingText = preview.fullText.isEmpty ? nil : preview.display()
         stopPreview()
         let samples = recorder.stop()
         // 不到 0.3 秒或没有说话声时不识别。
@@ -202,13 +199,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func startPreview() {
         recordingID += 1
         segmenter = PauseSegmenter()
+        scheduler = PreviewScheduler()
         preview = LivePreview()
         previewPipeline = settings.makePipeline()
         fedCount = 0
-        segmentStart = 0
-        pendingCut = nil
         previewBusy = false
-        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+        // 每 0.1 秒取一次新录音，刷新才能做到 0.3 秒一次。
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollPreview() }
         }
         // .common 模式下打开菜单时也照常运行。
@@ -227,27 +224,43 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard phase == .recording else { return }
         let fresh = recorder.samples(from: fedCount)
         fedCount += fresh.count
-        if let cut = segmenter.append(fresh).last { pendingCut = cut }
-        recognizePendingSegment()
+        for cut in segmenter.append(fresh) { scheduler.addCut(cut) }
+        runNextPreview()
     }
 
-    /// 同一时间最多识别一段。识别期间新出现的切分点会合并，等这一段完成后一起识别。
-    private func recognizePendingSegment() {
-        guard !previewBusy, let cut = pendingCut else { return }
-        pendingCut = nil
-        let segment = recorder.samples(in: segmentStart..<cut)
-        segmentStart = cut
-        guard SpeechDetector.hasSpeech(segment) else { return }
+    /// 同一时间最多识别一段。停顿处定稿，其余时间约每 0.3 秒刷新正在说的这一句。
+    private func runNextPreview() {
+        guard !previewBusy, let job = scheduler.nextJob(recorded: fedCount) else { return }
+        let range: Range<Int>
+        let commit: Bool
+        switch job {
+        case .commit(let r): range = r; commit = true
+        case .tentative(let r): range = r; commit = false
+        }
+        let segment = recorder.samples(in: range)
+        guard SpeechDetector.hasSpeech(segment) else {
+            // 这一段只有安静，定稿时只清掉未定稿文字。
+            if commit {
+                preview.append("")
+                indicator.showPreview(preview.display())
+            }
+            return
+        }
         previewBusy = true
         let id = recordingID
         let pipeline = previewPipeline
         Task {
-            let text = (try? await service.recognize(segment)).map(pipeline.process) ?? ""
+            let raw = (try? await service.recognize(segment)) ?? ""
+            let text = pipeline.process(raw)
             guard id == recordingID else { return }
             previewBusy = false
-            preview.append(text)
-            if !preview.text.isEmpty { indicator.showPreview(preview.display()) }
-            recognizePendingSegment()
+            if commit {
+                preview.append(text)
+            } else {
+                preview.setTentative(text)
+            }
+            indicator.showPreview(preview.display())
+            runNextPreview()
         }
     }
 
@@ -289,6 +302,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(item("设置…", action: #selector(openSettings), key: ","))
+        menu.addItem(item("关于 AiEar", action: #selector(showAbout)))
         let quit = NSMenuItem(title: "退出 AiEar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         menu.addItem(quit)
@@ -310,6 +324,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             Paster.paste(lastResult)
         }
+    }
+
+    @objc private func showAbout() {
+        AboutPanel.show()
     }
 
     @objc private func openSettings() {

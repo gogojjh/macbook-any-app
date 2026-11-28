@@ -21,6 +21,12 @@ strip -x "$APP/Contents/MacOS/AiEar"
 install_name_tool -delete_rpath "$PWD/Vendor/lib" "$APP/Contents/MacOS/AiEar"
 cp Vendor/lib/libsherpa-onnx-c-api.dylib Vendor/lib/libonnxruntime.dylib "$APP/Contents/Frameworks/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# 写入构建时间和 git 提交，供“关于 AiEar”显示。CFBundleVersion 用提交数，随每次提交递增。
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo 未知)"
+if [[ -n "$(git status --porcelain -- . 2>/dev/null)" ]]; then COMMIT="$COMMIT（含未提交的改动）"; fi
+plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD 2>/dev/null || echo 1)" "$APP/Contents/Info.plist"
+plutil -insert LocalBuildDate -string "$(date '+%Y-%m-%d %H:%M')" "$APP/Contents/Info.plist"
+plutil -insert LocalGitCommit -string "$COMMIT" "$APP/Contents/Info.plist"
 
 swift scripts/make-icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"

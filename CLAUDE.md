@@ -9,6 +9,7 @@
 - 不改系统和其他程序的默认设置。需要接入时只做“加入”（例如加入“打开方式”），改动用户配置文件前先备份，安装脚本要能重复运行。
 - 不扩大范围：只做用户要求的事，额外的想法先提出来再做。
 - 新工具或较大的改动先写设计规格 `docs/superpowers/specs/YYYY-MM-DD-<主题>-design.md`，确认后写实施计划 `docs/superpowers/plans/`，再实现。`docs/superpowers/` 只留在本地，已加入 .gitignore，不上传。
+- AiEar 和 Peek 按开发阶段编版本号（0.x.0）。完成一个新阶段时，把 `Resources/Info.plist` 的 `CFBundleShortVersionString` 加一，并在该工具 README 的“版本”一节加一行。构建时间、git 提交和 `CFBundleVersion`（提交数）由 `build-app.sh` 写入，不用手改。
 - 只在用户要求时提交或推送。远程 origin 走 SSH 443 端口（`ssh.github.com:443`），主分支是 main。
 
 ## Peek

@@ -1,26 +1,42 @@
-import Foundation
-
-/// 浮窗预览的文字：逐段追加识别结果，显示时只取末尾一段。
+/// 浮窗里显示的预览文字：已定稿的句子加上正在说的这一句（未定稿）。
 public struct LivePreview: Sendable {
+    /// 已定稿的文字。
     public private(set) var text = ""
+    /// 正在说的这一句，每次刷新整体替换。
+    public private(set) var tentative = ""
 
     public init() {}
 
-    /// 追加一段识别结果。新段以英文字母或数字开头、已有文字以非空白的 ASCII 字符结尾时，中间补一个空格。
+    /// 追加一段定稿文字，同时清掉未定稿文字。
     public mutating func append(_ segment: String) {
-        let segment = segment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !segment.isEmpty else { return }
-        if let last = text.unicodeScalars.last, let first = segment.unicodeScalars.first,
-           last.isASCII, !last.properties.isWhitespace,
-           first.isASCII, first.properties.isAlphabetic || first.properties.numericType != nil {
-            text += " "
-        }
-        text += segment
+        text = Self.join(text, segment)
+        tentative = ""
     }
 
-    /// 超过 limit 个字符时只保留最后 limit 个，开头加“…”。
+    /// 替换未定稿文字。
+    public mutating func setTentative(_ segment: String) {
+        tentative = segment.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 已定稿加未定稿。
+    public var fullText: String { Self.join(text, tentative) }
+
+    /// 浮窗里显示的内容：超过 limit 个字符时只留末尾，开头加“…”。
     public func display(limit: Int = 36) -> String {
-        guard text.count > limit else { return text }
-        return "…" + text.suffix(limit)
+        let full = fullText
+        guard full.count > limit else { return full }
+        return "…" + full.suffix(limit)
+    }
+
+    /// 中文直接相连。两段相接处都是英文字母或数字时中间加空格。
+    private static func join(_ head: String, _ segment: String) -> String {
+        let segment = segment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !segment.isEmpty else { return head }
+        if let last = head.unicodeScalars.last, let first = segment.unicodeScalars.first,
+           last.isASCII, !last.properties.isWhitespace,
+           first.isASCII, first.properties.isAlphabetic || first.properties.numericType != nil {
+            return head + " " + segment
+        }
+        return head + segment
     }
 }
