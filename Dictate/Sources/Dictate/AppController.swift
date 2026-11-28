@@ -97,7 +97,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: 录音与识别
 
     private func startRecording() {
-        guard phase == .idle else { return }
+        guard phase == .idle else {
+            // 上一句还在识别时不录音，提示一下，免得用户以为在录而白说。
+            if phase == .recognizing { indicator.showMessage("上一句还在识别，请稍后再说", seconds: 2) }
+            return
+        }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             break
