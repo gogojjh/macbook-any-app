@@ -18,6 +18,12 @@ let package = Package(
             // 编译和测试时从 Vendor/lib 找动态库。打包时 build-app.sh 去掉这条路径，改从 App 包内加载。
             linkerSettings: [.unsafeFlags(["-L", vendorLib, "-Xlinker", "-rpath", "-Xlinker", vendorLib])]
         ),
+        .executableTarget(
+            name: "Dictate",
+            dependencies: ["DictateCore", "DictateEngine"],
+            swiftSettings: [.swiftLanguageMode(.v5)],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
         .testTarget(name: "DictateCoreTests", dependencies: ["DictateCore"]),
         .testTarget(
             name: "DictateEngineTests",
