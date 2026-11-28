@@ -42,6 +42,11 @@ final class KeyMonitor {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // 系统觉得处理太慢或用户输入时会停掉监听，重新打开。
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            // 停掉期间可能漏了 Fn 松开，按当前实际状态补上，免得一直停在录音中。
+            if fnIsDown, !CGEventSource.flagsState(.combinedSessionState).contains(.maskSecondaryFn) {
+                fnIsDown = false
+                _ = handler(.fnUp)
+            }
             return false
         case .flagsChanged:
             guard event.getIntegerValueField(.keyboardEventKeycode) == Self.fnKeyCode else { return false }
@@ -54,6 +59,8 @@ final class KeyMonitor {
         case .keyDown:
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
             if keyCode == Self.globeKeyCode { return false }
+            // 自己粘贴时发出的 ⌘V 不算用户按键。
+            if event.getIntegerValueField(.eventSourceUserData) == Paster.syntheticMarker { return false }
             return handler(.keyDown(isEscape: keyCode == Self.escapeKeyCode))
         default:
             return false

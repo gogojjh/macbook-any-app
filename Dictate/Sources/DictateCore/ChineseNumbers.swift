@@ -23,7 +23,9 @@ public enum ChineseNumbers {
             let percent = out.hasSuffix("百分之")
             var converted: String?
             var next = end
-            if let (number, plain) = numberString(run) {
+            // “第”后面是序数，保持汉字。
+            let ordinal = i > 0 && chars[i - 1] == "第"
+            if !ordinal, let (number, plain) = numberString(run) {
                 if plain, let (fraction, after) = decimalFraction(chars, from: end) {
                     converted = number + "." + fraction
                     next = after

@@ -30,12 +30,16 @@ enum Paster {
         }
     }
 
+    /// 写在自己发出的按键事件上，KeyMonitor 据此认出并放过，不把它当成用户按了别的键。
+    static let syntheticMarker: Int64 = 0x4449_4354
+
     private static func postCommandV() {
         let source = CGEventSource(stateID: .combinedSessionState)
         let keyV: CGKeyCode = 9
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: isDown)
             event?.flags = .maskCommand
+            event?.setIntegerValueField(.eventSourceUserData, value: syntheticMarker)
             event?.post(tap: .cghidEventTap)
         }
     }

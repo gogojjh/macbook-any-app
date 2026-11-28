@@ -79,7 +79,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .cancelTimer:
             holdTimer?.invalidate()
             holdTimer = nil
-            // 短按 Fn 是用户要切换输入法。
+            // 短按 Fn 或按着 Fn 又按了别的键，都不是要录音，输入法的变化留给系统处理。
             inputSource.discard()
         case .start:
             holdTimer = nil
@@ -99,7 +99,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func startRecording() {
         guard phase == .idle else {
             // 上一句还在识别时不录音，提示一下，免得用户以为在录而白说。
-            if phase == .recognizing { indicator.showMessage("上一句还在识别，请稍后再说", seconds: 2) }
+            if phase == .recognizing {
+                indicator.showMessage("上一句还在识别，请稍后再说", seconds: 2)
+                // 提示消失后，如果还在识别，把“识别中”浮标放回来。
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                    if self?.phase == .recognizing { self?.indicator.showRecognizing() }
+                }
+            }
             return
         }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
