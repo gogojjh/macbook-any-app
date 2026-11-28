@@ -1,6 +1,6 @@
 #!/bin/bash
 # 安装 Terminator 风格的 iTerm2 配置。需要先退出 iTerm2。
-# 撤销方法见 docs/superpowers/plans/2026-11-25-iterm2-terminator.md 的“撤销”一节。
+# 撤销方法见 iterm2/README.md 的“撤销”一节。
 set -euo pipefail
 cd "$(dirname "$0")"
 

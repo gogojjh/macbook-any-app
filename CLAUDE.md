@@ -8,7 +8,7 @@
 - 工具要轻量：优先原生实现（Swift/AppKit），不引入 Electron 这类重型依赖，空闲时尽量不占资源。
 - 不改系统和其他程序的默认设置。需要接入时只做“加入”（例如加入“打开方式”），改动用户配置文件前先备份，安装脚本要能重复运行。
 - 不扩大范围：只做用户要求的事，额外的想法先提出来再做。
-- 新工具或较大的改动先写设计规格 `docs/superpowers/specs/YYYY-MM-DD-<主题>-design.md`，确认后写实施计划 `docs/superpowers/plans/`，再实现。
+- 新工具或较大的改动先写设计规格 `docs/superpowers/specs/YYYY-MM-DD-<主题>-design.md`，确认后写实施计划 `docs/superpowers/plans/`，再实现。`docs/superpowers/` 只留在本地，已加入 .gitignore，不上传。
 - 只在用户要求时提交或推送。远程 origin 走 SSH 443 端口（`ssh.github.com:443`），主分支是 main。
 
 ## Peek
