@@ -20,7 +20,7 @@ public enum ChineseNumbers {
                 continue
             }
             let run = Array(chars[i..<end])
-            let percent = i >= 3 && String(chars[(i - 3)..<i]) == "百分之"
+            let percent = out.hasSuffix("百分之")
             var converted: String?
             var next = end
             if let (number, plain) = numberString(run) {
@@ -43,15 +43,21 @@ public enum ChineseNumbers {
     }
 
     /// 从 start 开始的一串数字字符的结束位置。不以“十”以外的单位开头，这样“万一”“千万”“百分百”不会被当成数。
-    /// “两”只出现在开头：单独一个字，或后面紧跟百、千、万、亿。
+    /// “两”在开头时后面要跟数字或百、千、万、亿，否则单独成串（两个、两点）。
+    /// 在中间时，前面是数字（一两千、三两天，约数整体保留），或前面是单位、后面是百、千、万、亿（一千两百）。
     static func runEnd(_ chars: [Character], from start: Int) -> Int? {
         let first = chars[start]
         guard digits[first] != nil || first == "十" else { return nil }
         if first == "两" {
-            guard start + 1 < chars.count, "百千万亿".contains(chars[start + 1]) else { return start + 1 }
+            guard start + 1 < chars.count, digits[chars[start + 1]] != nil || "百千万亿".contains(chars[start + 1])
+            else { return start + 1 }
         }
         var end = start + 1
-        while end < chars.count, chars[end] != "两", digits[chars[end]] != nil || units[chars[end]] != nil {
+        while end < chars.count, digits[chars[end]] != nil || units[chars[end]] != nil {
+            if chars[end] == "两", digits[chars[end - 1]] == nil,
+               end + 1 >= chars.count || !"百千万亿".contains(chars[end + 1]) {
+                break
+            }
             end += 1
         }
         return end
@@ -77,7 +83,8 @@ public enum ChineseNumbers {
         return ("\(value)", true)
     }
 
-    /// “点”后面的逐位数字。后面接分、刻、秒、点或单位时是时间或别的用法（十点零五分、一点一点），不算小数。
+    /// “点”后面的逐位数字。后面接万、亿时连单位一起返回（一点五亿 → 1.5亿）。
+    /// 后面接分、刻、秒、点或其他单位时是时间或别的用法（十点零五分、一点一点），不算小数。
     static func decimalFraction(_ chars: [Character], from start: Int) -> (String, Int)? {
         guard start < chars.count, chars[start] == "点" else { return nil }
         var end = start + 1
@@ -87,6 +94,7 @@ public enum ChineseNumbers {
             end += 1
         }
         guard !fraction.isEmpty else { return nil }
+        if end < chars.count, "万亿".contains(chars[end]) { return (fraction + String(chars[end]), end + 1) }
         if end < chars.count, units[chars[end]] != nil || "两分刻秒点".contains(chars[end]) { return nil }
         return (fraction, end)
     }
@@ -100,7 +108,8 @@ public enum ChineseNumbers {
         }
         guard run.count == 1 else { return false }
         let char = chars[run.lowerBound]
-        guard char != "零" else { return false }
+        // 序数保持汉字：第三点。
+        guard char != "零", previous != "第" else { return false }
         switch next {
         case "月":
             return true

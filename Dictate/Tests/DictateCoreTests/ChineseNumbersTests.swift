@@ -13,6 +13,10 @@ struct ChineseNumbersTests {
         ("一万零五", "10005"),
         ("三千万", "3000万"),
         ("两亿", "2亿"),
+        ("一千两百块", "1200块"),
+        ("三千两百五十", "3250"),
+        ("一万两千", "12000"),
+        ("两万两千", "22000"),
     ])
     func numbersWithUnits(_ text: String, _ expected: String) {
         #expect(ChineseNumbers.convert(text) == expected)
@@ -32,6 +36,9 @@ struct ChineseNumbersTests {
         ("两点五", "2.5"),
         ("百分之九十五点三", "95.3%"),
         ("百分之五", "5%"),
+        ("一点五亿", "1.5亿"),
+        ("三点五万", "3.5万"),
+        ("二百分之五", "200分之五"),
     ])
     func decimalsAndPercents(_ text: String, _ expected: String) {
         #expect(ChineseNumbers.convert(text) == expected)
@@ -55,6 +62,7 @@ struct ChineseNumbersTests {
         "一个", "三个小时", "第一次", "星期三", "礼拜二", "十分麻烦", "等一下", "统一", "一会儿",
         "三块五毛钱", "万一", "千万", "百分百", "百分之百", "三四十", "十七八岁", "一两个", "一二十",
         "一五一十", "五六个", "一一", "快一点", "一点一点地", "两个百分点", "三号线", "零下",
+        "一两千", "两三百人", "三两天", "第三点",
     ])
     func keepsWords(_ text: String) {
         #expect(ChineseNumbers.convert(text) == text)
