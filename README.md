@@ -1,4 +1,4 @@
-# mac-tools
+# macbook-any-app
 
 一组 macOS 小工具，追求轻量、原生、不打扰系统原有设置。各个工具相互独立，只装需要的就行。代码以 [MIT 许可](LICENSE)开源，欢迎使用，也欢迎在此基础上自己开发。
 
@@ -25,19 +25,19 @@
 ### 1. 下载代码
 
 ```bash
-git clone git@github.com:gogojjh/mac-tools.git && cd mac-tools
+git clone git@github.com:gogojjh/macbook-any-app.git && cd macbook-any-app
 ```
 
 如果网络挡了 22 端口（报 `Connection refused` 或超时），改用 443 端口：
 
 ```bash
-git clone ssh://git@ssh.github.com:443/gogojjh/mac-tools.git && cd mac-tools
+git clone ssh://git@ssh.github.com:443/gogojjh/macbook-any-app.git && cd macbook-any-app
 ```
 
 没有配置 GitHub 的 SSH 密钥时用 HTTPS：
 
 ```bash
-git clone https://github.com/gogojjh/mac-tools.git && cd mac-tools
+git clone https://github.com/gogojjh/macbook-any-app.git && cd macbook-any-app
 ```
 
 ### 2. 安装需要的工具
@@ -83,8 +83,8 @@ Claude Code、Codex 这类在终端里运行的编程 agent 可以替你下载�
 2. 把下面这段话发给 agent，第一行换成你要装的工具，可以写多个：
 
    ```text
-   请帮我安装 mac-tools 里的 AiEar。
-   1. 如果当前文件夹里没有 mac-tools，用 git clone https://github.com/gogojjh/mac-tools.git 下载，已经有了就进去运行 git pull。
+   请帮我安装 macbook-any-app 里的 AiEar。
+   1. 如果当前文件夹里没有 macbook-any-app，用 git clone https://github.com/gogojjh/macbook-any-app.git 下载，已经有了就进去运行 git pull。
    2. 先读仓库根目录的 README.md，再读这个工具文件夹里的 README.md，按“要求”一节检查环境，按“安装”一节逐条运行命令。
    3. 每一步之前告诉我要做什么。要下载大文件、修改 ~/.ssh/config 或者需要 sudo 时，先停下来等我同意。
    4. 需要我在系统设置里打开权限、退出某个程序或者在弹窗里点按钮时，停下来告诉我具体怎么点，等我说做好了再继续。
@@ -99,7 +99,7 @@ Claude Code、Codex 这类在终端里运行的编程 agent 可以替你下载�
    | Peek | 只装 Mac 版时不需要。远程打开时告诉 agent ssh 主机名，远程主机缺依赖时自己运行 `sudo apt install` |
    | iTerm2 配置 | 安装前用 ⌘Q 退出 iTerm2 |
 
-4. 以后想更新，对 agent 说“进入 mac-tools 运行 git pull，然后按各工具 README 的‘更新’一节重新安装我装过的工具”即可。
+4. 以后想更新，对 agent 说“进入 macbook-any-app 运行 git pull，然后按各工具 README 的‘更新’一节重新安装我装过的工具”即可。
 
 ## 参与开发
 
