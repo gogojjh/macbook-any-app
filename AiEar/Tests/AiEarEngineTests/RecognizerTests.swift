@@ -1,11 +1,11 @@
 import CSherpaOnnx
-import DictateCore
+import AiEarCore
 import Foundation
 import Testing
-@testable import DictateEngine
+@testable import AiEarEngine
 
-// 可以用环境变量 DICTATE_MODEL_DIR 指定别的模型目录。
-let modelDirectory = ProcessInfo.processInfo.environment["DICTATE_MODEL_DIR"] ?? Recognizer.defaultModelDirectory
+// 可以用环境变量 AIEAR_MODEL_DIR 指定别的模型目录。
+let modelDirectory = ProcessInfo.processInfo.environment["AIEAR_MODEL_DIR"] ?? Recognizer.defaultModelDirectory
 
 /// 读取模型自带的示例录音 test_wavs/0.wav～3.wav（16 kHz 单声道，普通话夹英文）。
 func testWave(_ name: String) throws -> [Float] {

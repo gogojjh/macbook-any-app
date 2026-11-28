@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DictateCore
+@testable import AiEarCore
 
 struct SpeechDetectorTests {
     func sine(amplitude: Float, seconds: Double = 1) -> [Float] {

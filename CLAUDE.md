@@ -20,12 +20,12 @@
 - `Peek/remote/`：远程打开。`peekremote.py` 两端共用，`peek_agent.py` 是 Mac 上的 LaunchAgent `local.peek.agent`，端口 52741，口令在 `~/.config/peek/token`。测试 `python3 -m unittest discover Peek/remote/tests`。
 - macOS 自带的 rsync 不支持 `--chmod`，复制到远程用 scp 再 chmod。
 
-## Dictate
+## AiEar
 
-- Swift Package（swift-tools 6.0，macOS 14）。`DictateCore` 放不依赖界面的逻辑并有单元测试，`DictateEngine` 调用 sherpa-onnx，`Dictate` 是 AppKit 菜单栏程序。
-- 先运行 `Dictate/scripts/fetch-deps.sh` 下载 sherpa-onnx 动态库（到 `Dictate/Vendor/`，不进 git）和 X-ASR 模型（到 `~/Library/Application Support/Dictate/models/`）。模型固定用 2026-06-03 的普通话和英文 int8 版本，不支持粤语，会在中文标点后加空格（由 `TextNormalizer.tidySpaces` 去掉），数字输出为汉字（由 `ChineseNumbers` 转换，没用官方的 itn_zh_number.fst，因为它会把“一下”“统一”也转掉）。
-- 测试：`Dictate/scripts/test.sh`。识别测试没有模型时自动跳过，可以用 `DICTATE_MODEL_DIR` 指定模型目录。
-- 打包安装：`Dictate/scripts/build-app.sh --install`。有自签名证书“Dictate Local”时用它签名，否则临时签名，重新编译后要重新打开辅助功能权限。
+- Swift Package（swift-tools 6.0，macOS 14）。`AiEarCore` 放不依赖界面的逻辑并有单元测试，`AiEarEngine` 调用 sherpa-onnx，`AiEar` 是 AppKit 菜单栏程序。
+- 先运行 `AiEar/scripts/fetch-deps.sh` 下载 sherpa-onnx 动态库（到 `AiEar/Vendor/`，不进 git）和 X-ASR 模型（到 `~/Library/Application Support/AiEar/models/`）。模型固定用 2026-06-03 的普通话和英文 int8 版本，不支持粤语，会在中文标点后加空格（由 `TextNormalizer.tidySpaces` 去掉），数字输出为汉字（由 `ChineseNumbers` 转换，没用官方的 itn_zh_number.fst，因为它会把“一下”“统一”也转掉）。
+- 测试：`AiEar/scripts/test.sh`。识别测试没有模型时自动跳过，可以用 `AIEAR_MODEL_DIR` 指定模型目录。
+- 打包安装：`AiEar/scripts/build-app.sh --install`。有自签名证书“AiEar Local”时用它签名，否则临时签名，重新编译后要重新打开辅助功能权限。
 - Command Line Tools 下 SwiftUI 的宏（`@State` 等）无法编译，界面用 AppKit 写。
 
 ## iterm2

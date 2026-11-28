@@ -76,7 +76,7 @@ final class SettingsWindowController: NSObject {
         bottom.widthAnchor.constraint(equalTo: replacementsScroll.widthAnchor).isActive = true
 
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Dictate 设置"
+        window.title = "AiEar 设置"
         window.contentView = stack
         window.setContentSize(stack.fittingSize)
         window.isReleasedWhenClosed = false

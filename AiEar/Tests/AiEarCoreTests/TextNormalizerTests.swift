@@ -1,5 +1,5 @@
 import Testing
-@testable import DictateCore
+@testable import AiEarCore
 
 struct TextNormalizerTests {
     @Test func convertsTraditional() {

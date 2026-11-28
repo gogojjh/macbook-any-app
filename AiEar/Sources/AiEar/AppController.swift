@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
-import DictateCore
-import DictateEngine
+import AiEarCore
+import AiEarEngine
 
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -184,12 +184,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             symbol = "exclamationmark.triangle"
         } else {
             switch phase {
-            case .idle: symbol = "mic"
-            case .recording: symbol = "mic.fill"
+            case .idle: symbol = "ear"
+            case .recording: symbol = "ear.fill"
             case .recognizing: symbol = "ellipsis"
             }
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictate")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "AiEar")
         image?.isTemplate = true
         statusItem.button?.image = image
     }
@@ -214,7 +214,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(item("设置…", action: #selector(openSettings), key: ","))
-        let quit = NSMenuItem(title: "退出 Dictate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "退出 AiEar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         menu.addItem(quit)
     }

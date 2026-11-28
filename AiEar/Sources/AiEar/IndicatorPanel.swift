@@ -58,7 +58,7 @@ final class IndicatorPanel {
 
     func showRecording() {
         meter.doubleValue = 0
-        show(symbol: "mic.fill", text: nil, showsMeter: true, seconds: nil)
+        show(symbol: "ear.fill", text: nil, showsMeter: true, seconds: nil)
     }
 
     func setLevel(_ level: Float) {

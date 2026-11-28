@@ -19,7 +19,7 @@ public final class Recognizer {
 
     public static var defaultModelDirectory: String {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Dictate/models/\(modelName)").path
+            .appendingPathComponent("Library/Application Support/AiEar/models/\(modelName)").path
     }
 
     public static func modelExists(at directory: String) -> Bool {

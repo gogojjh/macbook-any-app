@@ -1,6 +1,6 @@
 #!/bin/bash
-# 下载固定版本的 sherpa-onnx 动态库和头文件（放到 Dictate/Vendor/），
-# 以及 X-ASR 识别模型（放到 ~/Library/Application Support/Dictate/models/）。
+# 下载固定版本的 sherpa-onnx 动态库和头文件（放到 AiEar/Vendor/），
+# 以及 X-ASR 识别模型（放到 ~/Library/Application Support/AiEar/models/）。
 # 已经下载好的部分会跳过，可以重复运行。
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,7 +17,7 @@ HEADER_SHA256=1f738de63a206328253ff471edda96b011fa1bd6f2a028f82967a7761abc2edd
 MODEL_NAME=sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03
 MODEL_SHA256=5d02c36d7b44e886b7c8f0d8e051f8713acab96c264bb6ef9e718be39a6a2224
 MODEL_FILES=(encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt)
-MODELS="$HOME/Library/Application Support/Dictate/models"
+MODELS="$HOME/Library/Application Support/AiEar/models"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -75,4 +75,4 @@ else
   mv "$TMP/model" "$MODELS/$MODEL_NAME"
 fi
 
-echo "完成：动态库在 Dictate/Vendor/，模型在 $MODELS/$MODEL_NAME"
+echo "完成：动态库在 AiEar/Vendor/，模型在 $MODELS/$MODEL_NAME"

@@ -1,5 +1,5 @@
 import AppKit
-import DictateCore
+import AiEarCore
 
 /// 用 CGEventTap 监听 Fn 和其他按键，转成 FnGesture 的事件。需要辅助功能权限。
 @MainActor

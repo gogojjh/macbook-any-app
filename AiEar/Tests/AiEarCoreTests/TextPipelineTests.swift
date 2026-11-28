@@ -1,5 +1,5 @@
 import Testing
-@testable import DictateCore
+@testable import AiEarCore
 
 struct TextPipelineTests {
     let table = ReplacementTable(rules: [.init(from: "骄浩", to: "焦浩")])

@@ -6,28 +6,28 @@ import PackageDescription
 let vendorLib = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Vendor/lib").path
 
 let package = Package(
-    name: "Dictate",
+    name: "AiEar",
     platforms: [.macOS(.v14)],
     targets: [
         .systemLibrary(name: "CSherpaOnnx", path: "Sources/CSherpaOnnx"),
-        .target(name: "DictateCore"),
+        .target(name: "AiEarCore"),
         .target(
-            name: "DictateEngine",
+            name: "AiEarEngine",
             dependencies: ["CSherpaOnnx"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             // 编译和测试时从 Vendor/lib 找动态库。打包时 build-app.sh 去掉这条路径，改从 App 包内加载。
             linkerSettings: [.unsafeFlags(["-L", vendorLib, "-Xlinker", "-rpath", "-Xlinker", vendorLib])]
         ),
         .executableTarget(
-            name: "Dictate",
-            dependencies: ["DictateCore", "DictateEngine"],
+            name: "AiEar",
+            dependencies: ["AiEarCore", "AiEarEngine"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
-        .testTarget(name: "DictateCoreTests", dependencies: ["DictateCore"]),
+        .testTarget(name: "AiEarCoreTests", dependencies: ["AiEarCore"]),
         .testTarget(
-            name: "DictateEngineTests",
-            dependencies: ["DictateEngine", "DictateCore", "CSherpaOnnx"],
+            name: "AiEarEngineTests",
+            dependencies: ["AiEarEngine", "AiEarCore", "CSherpaOnnx"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

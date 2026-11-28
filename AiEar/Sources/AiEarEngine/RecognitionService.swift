@@ -2,7 +2,7 @@ import Foundation
 
 /// 在后台串行队列上加载模型和识别。程序启动时加载，之后一直留在内存里。
 public final class RecognitionService: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "local.dictate.recognition", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "local.aiear.recognition", qos: .userInitiated)
     private let modelDirectory: String
     // 只在 queue 上访问。
     private var recognizer: Recognizer?

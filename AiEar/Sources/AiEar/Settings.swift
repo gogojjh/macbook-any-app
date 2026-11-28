@@ -1,11 +1,11 @@
-import DictateCore
+import AiEarCore
 import Foundation
 
 /// 程序设置：替换表是 Application Support 里的文本文件，可以直接用文本编辑器修改。
 @MainActor
 final class Settings {
     static let supportDirectory = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Dictate", isDirectory: true)
+        .appendingPathComponent("Library/Application Support/AiEar", isDirectory: true)
     static let replacementsURL = supportDirectory.appendingPathComponent("replacements.txt")
 
     func loadReplacements() -> String {

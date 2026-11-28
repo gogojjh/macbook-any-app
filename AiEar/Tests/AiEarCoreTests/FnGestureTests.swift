@@ -1,5 +1,5 @@
 import Testing
-@testable import DictateCore
+@testable import AiEarCore
 
 struct FnGestureTests {
     /// 依次送入事件，返回每一步的输出。
