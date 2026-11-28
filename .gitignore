@@ -2,3 +2,5 @@ iterm2/backup/
 .build/
 *.app
 Peek/build/
+Dictate/build/
+Dictate/Vendor/
