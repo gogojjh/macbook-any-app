@@ -42,10 +42,12 @@ else
     "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/$VERSION/sherpa-onnx/c-api/c-api.h"
   check "$TMP/c-api.h" "$HEADER_SHA256"
   tar xjf "$TMP/lib.tar.bz2" -C "$TMP"
+  # 先在临时目录里放齐，再整体换上，中途中断不会留下看似完整的半成品。
+  mkdir -p "$TMP/Vendor/lib" "$TMP/Vendor/include"
+  mv "$TMP/$LIB_NAME/lib/libsherpa-onnx-c-api.dylib" "$TMP/$LIB_NAME/lib/libonnxruntime.dylib" "$TMP/Vendor/lib/"
+  mv "$TMP/c-api.h" "$TMP/Vendor/include/"
   rm -rf Vendor
-  mkdir -p Vendor/lib Vendor/include
-  cp "$TMP/$LIB_NAME/lib/libsherpa-onnx-c-api.dylib" "$TMP/$LIB_NAME/lib/libonnxruntime.dylib" Vendor/lib/
-  cp "$TMP/c-api.h" Vendor/include/
+  mv "$TMP/Vendor" Vendor
 fi
 
 model_complete() {
@@ -63,13 +65,14 @@ else
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$MODEL_NAME.tar.bz2"
   check "$TMP/model.tar.bz2" "$MODEL_SHA256"
   tar xjf "$TMP/model.tar.bz2" -C "$TMP"
+  mkdir "$TMP/model"
+  for file in "${MODEL_FILES[@]}"; do
+    mv "$TMP/$MODEL_NAME/$file" "$TMP/model/"
+  done
+  mv "$TMP/$MODEL_NAME/test_wavs" "$TMP/model/"
   mkdir -p "$MODELS"
   rm -rf "${MODELS:?}/$MODEL_NAME"
-  mkdir "$MODELS/$MODEL_NAME"
-  for file in "${MODEL_FILES[@]}"; do
-    cp "$TMP/$MODEL_NAME/$file" "$MODELS/$MODEL_NAME/"
-  done
-  cp -R "$TMP/$MODEL_NAME/test_wavs" "$MODELS/$MODEL_NAME/"
+  mv "$TMP/model" "$MODELS/$MODEL_NAME"
 fi
 
 echo "完成：动态库在 Dictate/Vendor/，模型在 $MODELS/$MODEL_NAME"

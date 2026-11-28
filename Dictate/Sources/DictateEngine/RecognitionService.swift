@@ -13,8 +13,8 @@ public final class RecognitionService: @unchecked Sendable {
 
     public var modelExists: Bool { Recognizer.modelExists(at: modelDirectory) }
 
-    /// 模型当前是否在内存里。
-    public var isLoaded: Bool { queue.sync { recognizer != nil } }
+    /// 模型当前是否在内存里。会等正在进行的加载或识别结束，只给测试用，不要在主线程调用。
+    var isLoaded: Bool { queue.sync { recognizer != nil } }
 
     /// 程序启动时调用，在后台加载模型。
     public func preload() {
