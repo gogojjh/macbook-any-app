@@ -63,17 +63,37 @@ Ubuntu 桌面版用 Python + GTK4 编写，只加入文件的“打开方式”�
 
 ### 安装
 
-需要 Apple 芯片的 Mac、macOS 14 以上和 Xcode 或 Command Line Tools。先下载 sherpa-onnx 和识别模型（模型压缩包约 140 MB，解压后约 175 MB），再编译安装：
+需要 Apple 芯片的 Mac、macOS 14 以上和 Xcode 或 Command Line Tools（没有的话先运行 `xcode-select --install`）。以下命令在“终端”App 里运行。
 
-```bash
-Dictate/scripts/fetch-deps.sh
-```
+1. 下载代码并进入目录：
 
-```bash
-Dictate/scripts/build-app.sh --install
-```
+   ```bash
+   git clone https://github.com/gogojjh/mac-tools.git && cd mac-tools
+   ```
 
-第一次运行时在“系统设置 → 隐私与安全性”里打开辅助功能和麦克风权限。临时签名的程序每次重新编译后都要重新打开辅助功能权限。可以在“钥匙串访问 → 证书助理 → 创建证书”里建一个名为 `Dictate Local`、类型为“代码签名”的证书，打包脚本会自动用它签名，之后重新编译就不用再授权。
+2. 下载 sherpa-onnx 动态库和识别模型。动态库放在 `Dictate/Vendor/`，模型放在 `~/Library/Application Support/Dictate/models/`，压缩包约 140 MB，解压后约 175 MB。下载完会校验 SHA-256，已下载的部分会跳过：
+
+   ```bash
+   Dictate/scripts/fetch-deps.sh
+   ```
+
+3. 编译并安装到 `/Applications`，装完自动启动，菜单栏出现图标：
+
+   ```bash
+   Dictate/scripts/build-app.sh --install
+   ```
+
+4. 打开权限：
+   - **辅助功能**：第一次启动会弹出提示，到“系统设置 → 隐私与安全性 → 辅助功能”打开 Dictate。打开后菜单栏图标从感叹号变成麦克风，不用重启。
+   - **麦克风**：第一次按住 Fn 说话时系统会询问，选“允许”。
+
+5. 在任意输入框里按住 Fn 说一句话，松开后文字出现在光标处，就装好了。
+
+**更新**：`git pull` 后重新运行第 3 步。
+
+**重新编译后要重新授权**：没有证书时打包脚本用临时签名，每次重新编译后都要到辅助功能里重新打开 Dictate（列表里的旧条目先用“−”删掉再加）。想省掉这一步，可以在“钥匙串访问 → 证书助理 → 创建证书”里建一个名为 `Dictate Local`、类型为“代码签名”的证书，打包脚本会自动用它签名。
+
+**卸载**：退出 Dictate，删除 `/Applications/Dictate.app` 和 `~/Library/Application Support/Dictate`（模型和替换表都在这里），再到辅助功能和麦克风列表里删掉 Dictate。
 
 运行测试：
 
