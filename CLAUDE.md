@@ -10,6 +10,7 @@
 - 不扩大范围：只做用户要求的事，额外的想法先提出来再做。
 - 新工具或较大的改动先写设计规格 `docs/superpowers/specs/YYYY-MM-DD-<主题>-design.md`，确认后写实施计划 `docs/superpowers/plans/`，再实现。`docs/superpowers/` 只留在本地，已加入 .gitignore，不上传。
 - AiEar 和 Peek 按开发阶段编版本号（0.x.0）。完成一个新阶段时，把 `Resources/Info.plist` 的 `CFBundleShortVersionString` 加一，并在该工具 README 的“版本”一节加一行。构建时间、git 提交和 `CFBundleVersion`（提交数）由 `build-app.sh` 写入，不用手改。
+- 发布时（打包安装、推送、写发布说明或 GitHub Release）都要带上开发者署名和版本号：`Info.plist` 的 `NSHumanReadableCopyright` 是“© 年份 James Jiao”，“关于”窗口显示“开发者：James Jiao（使用 Claude 开发）”和当前版本号，发布说明里写明开发者和版本号，例如“AiEar 0.2.0 · © 2026 James Jiao”。新加的工具也照此设置。
 - 只在用户要求时提交或推送。远程 origin 走 SSH 443 端口（`ssh.github.com:443`），主分支是 main。
 
 ## Peek
