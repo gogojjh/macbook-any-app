@@ -68,7 +68,7 @@ Ubuntu 桌面版用 Python + GTK4 编写，只加入文件的“打开方式”�
 1. 下载代码并进入目录：
 
    ```bash
-   git clone https://github.com/gogojjh/mac-tools.git && cd mac-tools
+   git clone git@github.com:gogojjh/mac-tools.git && cd mac-tools
    ```
 
 2. 下载 sherpa-onnx 动态库和识别模型。动态库放在 `Dictate/Vendor/`，模型放在 `~/Library/Application Support/Dictate/models/`，压缩包约 140 MB，解压后约 175 MB。下载完会校验 SHA-256，已下载的部分会跳过：
