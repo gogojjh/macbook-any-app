@@ -1,9 +1,13 @@
+import AiEarCore
 import CSherpaOnnx
+import CSherpaSafe
 import Foundation
 
 public enum RecognizerError: Error, Equatable {
     case modelMissing(String)
     case createFailed
+    /// 识别时 onnxruntime 出错（例如一段录音太长）。附带错误信息。
+    case decodeFailed(String)
 }
 
 /// X-ASR 离线识别器（zipformer transducer，普通话和英文，自带标点），封装 sherpa-onnx 的 C 接口。
@@ -58,13 +62,26 @@ public final class Recognizer {
     }
 
     /// samples 是单声道浮点数，取值 -1...1。返回识别出的文字，没有内容时是空字符串。
-    public func recognize(samples: [Float], sampleRate: Int = 16000) -> String {
+    ///
+    /// 模型一次最多处理约 40 秒，超过会出错，所以长录音先切成不超过 30 秒的几段，逐段识别后拼接。
+    public func recognize(samples: [Float], sampleRate: Int = 16000) throws -> String {
+        let parts = try LongAudioSplitter.ranges(samples, sampleRate: sampleRate).map {
+            try recognizeChunk(Array(samples[$0]), sampleRate: sampleRate)
+        }
+        return TextJoiner.join(parts)
+    }
+
+    /// 不切段，直接识别一段录音。
+    func recognizeChunk(_ samples: [Float], sampleRate: Int) throws -> String {
         let stream = SherpaOnnxCreateOfflineStream(handle)
         defer { SherpaOnnxDestroyOfflineStream(stream) }
         samples.withUnsafeBufferPointer {
             SherpaOnnxAcceptWaveformOffline(stream, Int32(sampleRate), $0.baseAddress, Int32($0.count))
         }
-        SherpaOnnxDecodeOfflineStream(handle, stream)
+        var message = [CChar](repeating: 0, count: 512)
+        guard AiEarSafeDecodeOfflineStream(UnsafeRawPointer(handle), UnsafeRawPointer(stream), &message, message.count) == 1 else {
+            throw RecognizerError.decodeFailed(String(cString: message))
+        }
         guard let result = SherpaOnnxGetOfflineStreamResult(stream) else { return "" }
         defer { SherpaOnnxDestroyOfflineRecognizerResult(result) }
         return result.pointee.text.map { String(cString: $0) } ?? ""

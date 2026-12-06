@@ -12,6 +12,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let recorder = AudioRecorder()
     private let indicator = IndicatorPanel()
     private let inputSource = InputSourceKeeper()
+    /// 录音边录边存盘，程序中途退出后下次启动时找回。识别结果也存盘。
+    private let store = RecordingStore.standard()
+    private var cleanupTimer: Timer?
     private lazy var settingsWindow = SettingsWindowController(settings: settings) { [weak self] in
         self?.updateStatusIcon()
     }
@@ -49,7 +52,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startKeyMonitor()
         // 启动时就在后台加载模型，之后常驻内存，按 Fn 时直接识别。
         if service.modelExists { service.preload() }
+        lastResult = store.loadResult()
         updateStatusIcon()
+        recoverLeftoverRecording()
+        startCleanupTimer()
     }
 
     // MARK: 按键
@@ -143,6 +149,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             indicator.showMessage("无法录音：\(error.localizedDescription)")
             return
         }
+        // 存盘失败不影响录音，只是中途退出时找不回。
+        try? store.begin()
         phase = .recording
         indicator.showRecording()
         updateStatusIcon()
@@ -152,10 +160,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func stopRecording() {
         guard phase == .recording else { return }
         recognizingText = preview.fullText.isEmpty ? nil : preview.display()
+        // 识别出错时退而粘贴预览文字。
+        let previewText = preview.fullText
         stopPreview()
         let samples = recorder.stop()
+        if samples.count > fedCount { store.append(Array(samples[fedCount...])) }
         // 不到 0.3 秒或没有说话声时不识别。
         guard samples.count >= 4800, SpeechDetector.hasSpeech(samples) else {
+            store.discardRecording()
             finish()
             return
         }
@@ -168,26 +180,84 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let text = pipeline.process(try await service.recognize(samples))
                 if !text.isEmpty {
                     Paster.paste(text)
-                    lastResult = text
+                    remember(text)
                 }
+                store.discardRecording()
                 finish()
             } catch {
-                finish(message: "识别失败：\(error.localizedDescription)")
+                store.discardRecording()
+                guard !previewText.isEmpty else {
+                    finish(message: "识别失败：\(error.localizedDescription)")
+                    return
+                }
+                Paster.paste(previewText)
+                remember(previewText)
+                finish(message: "识别出错，已粘贴预览文字")
             }
         }
+    }
+
+    private func remember(_ text: String) {
+        lastResult = text
+        store.saveResult(text)
+    }
+
+    /// 上次录音或识别时程序中途退出，留下了录音文件：在后台识别，结果存为“上一次结果”。
+    /// 不自动粘贴，因为不知道现在光标在哪里。识别期间按 Fn 会提示稍后再说，不会覆盖录音文件。
+    private func recoverLeftoverRecording() {
+        guard service.modelExists, let samples = store.leftoverRecording() else { return }
+        guard samples.count >= 4800, SpeechDetector.hasSpeech(samples) else {
+            store.discardRecording()
+            return
+        }
+        phase = .recognizing
+        recognizingText = nil
+        indicator.showRecognizing()
+        updateStatusIcon()
+        let pipeline = settings.makePipeline()
+        Task {
+            do {
+                let text = pipeline.process(try await service.recognize(samples))
+                store.discardRecording()
+                guard !text.isEmpty else {
+                    finish()
+                    return
+                }
+                remember(text)
+                finish(message: "已找回上次中途退出时说的话，可从菜单“再次粘贴上一次结果”粘贴", seconds: 6)
+            } catch {
+                store.discardRecording()
+                finish(message: "找回上次的录音失败：\(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// 存盘的录音和结果只保留 24 小时，启动时和之后每小时清理一次。
+    private func startCleanupTimer() {
+        store.cleanup(keepRecording: phase != .idle)
+        let timer = Timer(timeInterval: 60 * 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.store.cleanup(keepRecording: self.phase != .idle)
+                if self.store.loadResult() == nil { self.lastResult = nil }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        cleanupTimer = timer
     }
 
     private func cancelRecording() {
         guard phase == .recording else { return }
         stopPreview()
         _ = recorder.stop()
+        store.discardRecording()
         finish()
     }
 
-    private func finish(message: String? = nil) {
+    private func finish(message: String? = nil, seconds: TimeInterval = 3) {
         phase = .idle
         if let message {
-            indicator.showMessage(message)
+            indicator.showMessage(message, seconds: seconds)
         } else {
             indicator.hide()
         }
@@ -224,6 +294,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard phase == .recording else { return }
         let fresh = recorder.samples(from: fedCount)
         fedCount += fresh.count
+        store.append(fresh)
         for cut in segmenter.append(fresh) { scheduler.addCut(cut) }
         runNextPreview()
     }

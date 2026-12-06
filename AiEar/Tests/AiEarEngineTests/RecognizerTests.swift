@@ -35,6 +35,33 @@ struct RecognizerTests {
         #expect(text.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
+    /// 把示例录音接起来，凑够 seconds 秒。
+    func longWave(seconds: Int) throws -> [Float] {
+        let clips = try ["0", "1", "2", "3"].map { try testWave($0) }
+        var samples: [Float] = []
+        while samples.count < seconds * 16000 {
+            for clip in clips { samples += clip + [Float](repeating: 0, count: 8000) }
+        }
+        return samples
+    }
+
+    /// 原来超过约 40 秒的录音会让 onnxruntime 抛异常，程序直接退出。
+    @Test func longRecordingIsRecognizedInChunks() throws {
+        let text = try Recognizer(modelDirectory: modelDirectory).recognize(samples: longWave(seconds: 70))
+        #expect(text.components(separatedBy: "Monday").count >= 3)
+        #expect(text.contains("frequently"))
+    }
+
+    /// 不切段直接识别超长录音时，错误被接住变成 decodeFailed，而不是让程序退出。
+    @Test func decodeErrorIsCaught() throws {
+        let recognizer = try Recognizer(modelDirectory: modelDirectory)
+        #expect(throws: RecognizerError.self) {
+            try recognizer.recognizeChunk(try longWave(seconds: 60), sampleRate: 16000)
+        }
+        // 出错后识别器还能继续用。
+        #expect(try recognizer.recognize(samples: testWave("0")).contains("Monday"))
+    }
+
     @Test func sampleRecordingsPassSpeechDetector() throws {
         for name in ["0", "1", "2", "3"] {
             #expect(SpeechDetector.hasSpeech(try testWave(name)), "\(name).wav")

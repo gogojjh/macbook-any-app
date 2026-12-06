@@ -27,7 +27,7 @@ public final class RecognitionService: @unchecked Sendable {
             queue.async {
                 do {
                     let recognizer = try self.load()
-                    continuation.resume(returning: recognizer.recognize(samples: samples))
+                    continuation.resume(returning: try recognizer.recognize(samples: samples))
                 } catch {
                     continuation.resume(throwing: error)
                 }
