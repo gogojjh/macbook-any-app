@@ -121,7 +121,7 @@ ln -s ~/你的同步盘/LifeCompound ~/Documents/LifeCompound
 - 钱按今天的购买力算：先按资产桶（人民币存款、外币定存、指数、房产）增长，再换成人民币，再扣通胀。
 - 默认按 10 年期望排序，同时给出选项两两之间的胜出概率。
 
-默认参数面向中国的情况，数值和出处在 [defaults/params.default.json](defaults/params.default.json)。别的地方的人在初始化时换成自己的数字。
+默认参数面向当地的情况。仓库里带的数值只是起点，数值和出处在 [defaults/params.default.json](defaults/params.default.json)，初始化时 Claude 会联网核对，并换成你所在地方的数字。
 
 ## 一年预估
 
