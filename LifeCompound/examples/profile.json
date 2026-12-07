@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "birth_year": 1990,
+  "gender": null,
+  "annual_income": 300000,
+  "base_year": 2026,
+  "saving_rate": 0.4,
+  "allocation": {"rmb_deposit": 0.2, "fx_deposit": 0.5, "index": 0.3},
+  "weights": {
+    "health": 1,
+    "money": 1,
+    "time": 1,
+    "honor": 1,
+    "relation": 1,
+    "joy": 1,
+    "growth": 1,
+    "team": 1
+  },
+  "hours_per_point": 20,
+  "health_year_points": 100,
+  "anchors": {
+    "honor": {"小": ["一篇普通会议论文", 2], "中": ["一篇领域内顶刊论文", 10], "大": ["一项国家级人才项目", 60]},
+    "joy": {"小": ["一顿很开心的饭", 0.2], "中": ["一次一周的旅行", 3], "大": ["一年里天天都想上班", 20]}
+  },
+  "cadence": "month",
+  "horizons": [1, 3, 5, 8, 10],
+  "rank_horizon": 10
+}

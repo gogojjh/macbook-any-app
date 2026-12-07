@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "2026-12-06-bonus",
+  "title": "年终奖放哪儿",
+  "size": "中",
+  "date": "2026-12-06",
+  "seed": 20261207,
+  "options": [
+    {
+      "name": "外币定存",
+      "effects": [
+        {"indicator": "money", "shape": "compound", "value": 20, "bucket": "fx_deposit",
+         "natural": "6 万元换成美元存定期"}
+      ]
+    },
+    {
+      "name": "买指数",
+      "effects": [
+        {"indicator": "money", "shape": "compound", "value": 20, "bucket": "index",
+         "natural": "6 万元换成美元买指数基金"},
+        {"indicator": "joy", "shape": "recurring", "value_per_year": [-2, -1, 0], "fade_months": 0,
+         "natural": "行情不好时会惦记"}
+      ]
+    },
+    {
+      "name": "花掉去旅游",
+      "effects": [
+        {"indicator": "joy", "shape": "once", "value": [2, 4, 7], "natural": "一家人出去玩两周"},
+        {"indicator": "relation", "shape": "compound", "value": [1, 2, 4], "rate": 0,
+         "natural": "和家人一起的时间"}
+      ]
+    }
+  ],
+  "chosen": null,
+  "reviews": []
+}

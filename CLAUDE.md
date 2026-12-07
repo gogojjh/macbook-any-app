@@ -30,6 +30,19 @@
 - 打包安装：`AiEar/scripts/build-app.sh --install`。有自签名证书“AiEar Local”时用它签名，否则临时签名，重新编译后要重新打开辅助功能权限。
 - Command Line Tools 下 SwiftUI 的宏（`@State` 等）无法编译，界面用 AppKit 写。
 
+## LifeCompound
+
+- Claude 技能加 Python 包，只用标准库，要兼容 macOS 自带的 Python 3.9。`lifecompound/` 是计算脚本，`skill/SKILL.md` 是技能，`skill/lc` 是命令入口。
+- 测试：`cd LifeCompound && python3 -m unittest discover -s tests -t .`。测试全部离线，只用 `examples/` 里的虚构数据，随机数种子固定。
+- 安装：`LifeCompound/install.sh`，把 `LifeCompound/skill` 链接到 `~/.claude/skills/life-compound` 并建数据目录。加 `--app` 时再往 `/Applications` 生成“Life 人生路线.app”，它是 `osacompile` 生成并临时签名的小程序，运行包里的 `Contents/Resources/route.sh`（先 `lc render`，再打开 `route.html`）。不要改成只有一个脚本的 app，那样 macOS 不弹授权就拒绝它读“文稿”文件夹。测试时用 `LIFECOMPOUND_APP_DIR` 换一个目录。
+- 用户数据在 `~/Documents/LifeCompound/`（可用 `LIFECOMPOUND_HOME` 改），不在仓库里。不要把真实的个人资料、选择或分数写进仓库、测试或示例，也不要发给外部服务。手动试用时把 `LIFECOMPOUND_HOME` 指到临时目录。
+- 锚点（哪件事值多少分）、年龄窗口和选的指数都是每个用户初始化时自己定的，只写进他自己的 `profile.json` 和 `params.json`。仓库里的 `defaults/profile.template.json` 的 `anchors` 和默认参数的 `age_windows`、`index_returns` 保持为空（`tests/test_defaults.py` 会查），代码、技能说明和 README 里不写具体的期刊会议名、项目名和金额档位。`examples/` 里只放虚构的泛化说法。
+- 脚本里不能有联网代码。联网查询只由 Claude 在对话里做，搜索词不带个人信息。
+- `defaults/params.default.json` 的 `source` 只写出处的文字说明。核实过的链接在用户初始化时联网查到后写进他自己的 `params.json`。
+- 投资相关的内容只做情景计算，不推荐产品，不给配置比例。
+- 版本号在 `lifecompound/__init__.py` 的 `__version__`。完成一个新阶段时加一，并在 `LifeCompound/README.md` 的“版本”一节加一行。
+- 人生路线网页由 `lifecompound/render.py` 和 `lifecompound/route.template.html` 生成，写在数据目录的 `route.html`。它必须是不引用任何外部资源的单个文件。画布的精细度由模板里的 `S` 决定。
+
 ## iterm2
 
 - `iterm2/terminator.json` 是 Dynamic Profile，改完先运行 `python3 -I iterm2/check_profile.py iterm2/terminator.json` 校验。

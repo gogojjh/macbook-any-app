@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人生路线 · LifeCompound</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #14182b; --panel: #1c2238; --line: #2b3a55; --ink: #f4e9c9; --dim: #9aa5c0;
+  --good: #7bd88f; --bad: #ff8f7a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.6 ui-monospace, "SF Mono", Menlo, "PingFang SC", "Microsoft YaHei", monospace;
+}
+main { max-width: 996px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 18px; margin: 0; letter-spacing: 2px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.dim { color: var(--dim); }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+#hud { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.chip { border: 2px solid var(--line); padding: 1px 8px; background: var(--panel); }
+.chip.total { border-color: var(--ink); font-weight: bold; }
+#stage { position: relative; width: 100%; border: 2px solid var(--line); }
+#road { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+#overlay { position: absolute; inset: 0; overflow: hidden; font-size: clamp(9px, 1.5vw, 13px); line-height: 1.2; }
+#overlay > * { position: absolute; white-space: nowrap; }
+.tick { transform: translate(-50%, 0); color: var(--dim); }
+@media (max-width: 560px) { .tick.near { display: none; } }
+.scale { color: var(--dim); }
+.flagnum { transform: translate(-50%, -100%); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.end {
+  transform: translate(0, -50%); max-width: 26%; overflow: hidden; text-overflow: ellipsis;
+  background: none; border: 0; padding: 0 2px; font: inherit; cursor: pointer; text-align: left;
+}
+.end.on { font-weight: bold; text-decoration: underline; }
+.sign { transform: translate(-50%, -100%); width: 5%; height: 14%; background: none; border: 0; cursor: pointer; }
+.sign:focus-visible, .end:focus-visible, .card:focus-visible, .bar button:focus-visible { outline: 2px solid var(--ink); }
+.bar { display: flex; gap: 8px; align-items: center; margin: 8px 0 16px; flex-wrap: wrap; }
+.bar button {
+  font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--line);
+  padding: 2px 10px; cursor: pointer;
+}
+.bar button:hover { border-color: var(--ink); }
+#cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.card {
+  font: inherit; color: inherit; text-align: left; background: var(--panel);
+  border: 2px solid var(--line); border-top-width: 6px; padding: 8px 10px; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
+}
+.card.on { border-color: var(--ink); }
+.card .name { font-weight: bold; }
+.card .big { font-size: 20px; }
+.card ul { margin: 6px 0 0; padding-left: 18px; color: var(--dim); }
+.rows { margin-top: 8px; }
+.row { display: grid; grid-template-columns: 6.5em 1fr 3.6em; gap: 6px; align-items: center; font-size: 12px; }
+.track { position: relative; height: 8px; background: var(--bg); }
+.track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--dim); }
+.fill { position: absolute; top: 0; bottom: 0; }
+.row .v { text-align: right; }
+#sign, #notes { margin-top: 14px; padding: 8px 10px; border: 2px solid var(--line); background: var(--panel); }
+#notes p, #sign p { margin: 2px 0; }
+#settings { margin-top: 14px; padding: 8px 10px; border: 2px solid var(--line); background: var(--panel); }
+#settings summary { cursor: pointer; font-weight: bold; }
+#settings summary:focus-visible { outline: 2px solid var(--ink); }
+#settings h3 { font-size: 13px; margin: 12px 0 4px; color: var(--dim); font-weight: normal; }
+#settings .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#settings .facts .chip { background: var(--bg); }
+#settings table { border-collapse: collapse; width: 100%; font-size: 13px; }
+#settings td { padding: 2px 8px 2px 0; vertical-align: top; border-top: 1px solid var(--line); }
+#settings td.k { white-space: nowrap; color: var(--dim); width: 1%; }
+#settings td.n { white-space: nowrap; text-align: right; padding-right: 0; width: 1%; }
+#settings tr.gone td { color: var(--dim); text-decoration: line-through; }
+footer { margin: 18px 0 8px; color: var(--dim); font-size: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>人生路线</h1>
+    <span class="dim" id="date"></span>
+  </header>
+  <div id="hud" aria-label="累计总分和各指标分项"></div>
+  <div id="stage">
+    <canvas id="road" width="640" height="360" role="img" aria-label="人生路线图，数字见下方"></canvas>
+    <div id="overlay"></div>
+  </div>
+  <div class="bar">
+    <button type="button" id="skip">跳过动画</button>
+    <button type="button" id="replay">重播</button>
+    <span class="dim" id="hint"></span>
+  </div>
+  <section id="detail">
+    <h2 id="forktitle"></h2>
+    <div id="cards"></div>
+  </section>
+  <section id="sign" hidden></section>
+  <section id="notes" hidden></section>
+  <details id="settings">
+    <summary>初始设置</summary>
+    <div id="setbody"></div>
+  </details>
+  <footer>
+    <p>1 分 = 今天年收入的 1%，按今天的购买力计。岔路只画这个选择自己带来的变化，颜色带是最差一成到最好一成。</p>
+    <p>石头是付出后不再变化的一次性代价，旗子是做出选择后 <span id="hz">1、3、5、8、10</span> 年的期望。情景计算，不构成投资建议。</p>
+    <p id="ver"></p>
+  </footer>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("data").textContent);
+  // S 是画面精细度：画布是 320S x 180S，S = 2 就是 640 x 360。改这一个数就能调分辨率。
+  var S = 2, CELL = S / 2;
+  var W = 320 * S, H = 180 * S;
+  var PLOT = { x0: 10 * S, x1: 232 * S, y0: 18 * S, y1: 146 * S };
+  var GROUND = 156 * S;
+  var BOLD = Math.round(1.5 * S), THIN = S;
+  var COLORS = ["#e69f00", "#56b4e9", "#009e73", "#cc79a7"];
+  var CREAM = "#f4e9c9", LINE = "#2b3a55", DIM = "#9aa5c0", BG = "#14182b";
+  var DPM = 30.4375;
+  var cv = document.getElementById("road"), ctx = cv.getContext("2d");
+  cv.width = W;
+  cv.height = H;
+  var overlay = document.getElementById("overlay");
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function num(x) {
+    var t = Math.abs(x).toFixed(1);
+    return t === "0.0" ? "0.0" : (x > 0 ? "+" : "−") + t;
+  }
+  function tone(x) { return x > 0.05 ? "good" : (x < -0.05 ? "bad" : "dim"); }
+  function place(e, x, y) {
+    e.style.left = (x / W * 100) + "%";
+    e.style.top = (y / H * 100) + "%";
+    overlay.appendChild(e);
+    return e;
+  }
+
+  // ---------- 坐标 ----------
+  var fork = D.fork;
+  var opts = fork ? fork.options : [];
+  var base = fork ? fork.base : 0;
+  var lastMonth = D.horizons[D.horizons.length - 1];
+  var tMax = lastMonth * DPM;
+  var tMin = Math.min(D.past[0].t, fork ? fork.t : 0);
+  var hasPast = tMin < -1;
+  var xToday = PLOT.x0 + (PLOT.x1 - PLOT.x0) * (hasPast ? 0.42 : 0.16);
+
+  function X(t) {
+    if (t <= 0) return hasPast ? PLOT.x0 + (xToday - PLOT.x0) * (1 - t / tMin) : xToday;
+    return xToday + (PLOT.x1 - xToday) * Math.min(1, t / tMax);
+  }
+
+  var vals = D.past.map(function (p) { return p.v; });
+  opts.forEach(function (o) {
+    o.path.forEach(function (p) { vals.push(base + p.mean, base + p.p10, base + p.p90); });
+  });
+  if (fork) {
+    vals.push(base);
+    fork.actual.forEach(function (a) { vals.push(base + a.v); });
+  }
+  var vMin = Math.min.apply(null, vals), vMax = Math.max.apply(null, vals);
+  if (vMax - vMin < 2) { vMin -= 1; vMax += 1; }
+  var pad = (vMax - vMin) * 0.08;
+  vMin -= pad; vMax += pad;
+  function Y(v) { return PLOT.y1 - (v - vMin) / (vMax - vMin) * (PLOT.y1 - PLOT.y0); }
+
+  // 把折线变成一串像素，后面可以只画前几个，做出“长出来”的效果。
+  function trace(points) {
+    var out = [];
+    function push(x, y) {
+      var last = out[out.length - 1];
+      if (!last || last[0] !== x || last[1] !== y) out.push([x, y]);
+    }
+    if (points.length === 1) push(Math.round(points[0][0]), Math.round(points[0][1]));
+    for (var i = 1; i < points.length; i++) {
+      var x0 = Math.round(points[i - 1][0]), y0 = Math.round(points[i - 1][1]);
+      var x1 = Math.round(points[i][0]), y1 = Math.round(points[i][1]);
+      var dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+      var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+      for (;;) {
+        push(x0, y0);
+        if (x0 === x1 && y0 === y1) break;
+        var e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+      }
+    }
+    return out;
+  }
+  function stroke(pix, n, color, thick, dash) {
+    var half = thick >> 1;
+    ctx.fillStyle = color;
+    for (var i = 0; i < n && i < pix.length; i++) {
+      if (dash && (Math.floor(i / (3 * S)) & 1)) continue;
+      ctx.fillRect(pix[i][0] - half, pix[i][1] - half, thick, thick);
+    }
+  }
+  function dots(pix, color) {
+    ctx.fillStyle = color;
+    for (var i = 0; i < pix.length; i += 3 * S) ctx.fillRect(pix[i][0], pix[i][1] - CELL, S, S);
+  }
+  function firstAtX(pix, x) {
+    for (var i = 0; i < pix.length; i++) if (pix[i][0] >= x) return i;
+    return pix.length - 1;
+  }
+
+  var roadPts = D.past.map(function (p) { return [X(p.t), Y(p.v)]; });
+  if (!hasPast) roadPts = [[PLOT.x0, Y(D.past[D.past.length - 1].v)], [xToday, Y(D.past[D.past.length - 1].v)]];
+  var roadPix = trace(roadPts);
+  function roadAt(x) { return roadPix[firstAtX(roadPix, Math.round(x))]; }
+  // 小人从上一次记下总分的地方走到今天。没有记过就从路的起点走。
+  var walkFrom = hasPast && D.past.length > 2 ? firstAtX(roadPix, Math.round(X(D.past[D.past.length - 2].t))) : 0;
+
+  var forkX = fork ? X(fork.t) : xToday;
+  opts.forEach(function (o, i) {
+    o.color = COLORS[i % COLORS.length];
+    o.pts = o.path.map(function (p) {
+      return { x: X(fork.t + p.m * DPM), y: Y(base + p.mean), lo: Y(base + p.p10), hi: Y(base + p.p90) };
+    });
+    o.pix = trace([[forkX, Y(base)]].concat(o.pts.map(function (p) { return [p.x, p.y]; })));
+    o.endY = o.pts[o.pts.length - 1].y;
+  });
+  // 岔路从“没有这个选择时的总分”出发。它和路面不在同一高度时，用点线连起来。
+  var joinPix = [];
+  if (fork) {
+    var joinFrom = roadAt(forkX);
+    if (Math.abs(joinFrom[1] - Y(base)) > 2 * S) joinPix = trace([[joinFrom[0], joinFrom[1]], [forkX, Y(base)]]);
+  }
+  var chosenIdx = -1;
+  opts.forEach(function (o, i) { if (o.chosen) chosenIdx = i; });
+  var hi = chosenIdx >= 0 ? chosenIdx : 0;
+  var actualPix = fork && fork.actual.length ? trace(fork.actual.map(function (a) {
+    return [X(a.t), Y(base + a.v)];
+  })) : [];
+
+  // ---------- 像素小图 ----------
+  var PERSON = [[
+    "....HHHHHHHH....", "...HHHHHHHHHH...", "..HHHHHHHHHHHH..", "..HHHSSSSSSHHH..",
+    "..HHSSSSSSSSHH..", "..HSSKKSSKKSSH..", "..SSSKKSSKKSSS..", "..SSSSSSSSSSSS..",
+    "...SSSSMMSSSS...", "....SSSSSSSS....", "....BBBBBBBB....", "..BBBBBBBBBBBB..",
+    ".BBBBBBBBBBBBBB.", ".BBbBBBBBBBBbBB.", "SS.bBBBBBBBBb.SS", "SS.BBBBBBBBBB.SS",
+    "...PPPPPPPPPP...", "...PPPPPPPPPP...", "...PPPP..PPPP...", "...PPPP..PPPP...",
+    "..FFFFF..FFFFF..", "..FFFFF..FFFFF.."
+  ], [
+    "....HHHHHHHH....", "...HHHHHHHHHH...", "..HHHHHHHHHHHH..", "..HHHSSSSSSHHH..",
+    "..HHSSSSSSSSHH..", "..HSSKKSSKKSSH..", "..SSSKKSSKKSSS..", "..SSSSSSSSSSSS..",
+    "...SSSSMMSSSS...", "....SSSSSSSS....", "....BBBBBBBB....", "..BBBBBBBBBBBB..",
+    ".BBBBBBBBBBBBBB.", ".BBbBBBBBBBBbBB.", ".SSbBBBBBBBBbSS.", "...BBBBBBBBBB...",
+    "...PPPPPPPPPP...", "....PPPPPPPP....", ".....PPPPPP.....", ".....PPPPPP.....",
+    "....FFFFFFFF....", "....FFFFFFFF...."
+  ]];
+  var POST = "......TT......";
+  var SIGN = [
+    "WWWWWWWWWWWWWW", "WWWWWWWWWWWWWW", "WWwwwwwwwwWWWW", "WWWWWWWWWWWWWW", "WWwwwwwwWWWWWW", "WWWWWWWWWWWWWW",
+    POST, POST, POST, POST, POST, POST, POST, POST
+  ];
+  var POLE = "TT........";
+  var FLAG = [
+    "TTCCCCCCCC", "TTCCCCCCC.", "TTCCCCCC..", "TTCCCCC...", "TTCCCC....", "TTCCC.....",
+    POLE, POLE, POLE, POLE, POLE, POLE
+  ];
+  var STONES = [
+    ["..GGGG..", ".GGGGGG.", "GGGGGGGG", "GGGgGGGG"],
+    ["....GGGG....", "..GGGGGGGG..", ".GGGGGGGGGG.", "GGGGGGGGGGGG", "GGGGgGGGGGGG", "GGGggGGGGGgG"],
+    [
+      "....GGGGGG....", "...GGGGGGGG...", "..GGGGGGGGGG..", ".GGGGGGGGGGGG.", "GGGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGG", "GGGGggGGGGGgGG", "GGGGgGGGGGggGG", "GGGGGGGGGGGGGG", "GGGGGGGGGGGGGG"
+    ]
+  ];
+  var ASK = [".QQQQ.", "QQ..QQ", "....QQ", "...QQ.", "..QQ..", "..QQ..", "......", "......", "..QQ..", "..QQ.."];
+  var PALETTE = {
+    H: "#c9763f", S: "#f6c9a0", K: BG, M: "#c9763f", B: "#e85d4a", b: "#b9402f", P: "#5b7fd1", F: CREAM,
+    W: "#c8a26a", w: "#7a5a34", T: "#a8854f", G: "#8a93a8", g: "#5d667d", Q: CREAM
+  };
+  // 小图的底边中点落在 (x, y)，小图的一格是 CELL 个画布像素。
+  function sprite(rows, x, y, extra) {
+    var left = Math.round(x - rows[0].length * CELL / 2), top = Math.round(y) - rows.length * CELL + 1;
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < rows[r].length; c++) {
+        var ch = rows[r].charAt(c);
+        if (ch === ".") continue;
+        ctx.fillStyle = (extra && extra[ch]) || PALETTE[ch];
+        ctx.fillRect(left + c * CELL, top + r * CELL, CELL, CELL);
+      }
+    }
+  }
+
+  // ---------- 画面 ----------
+  function backdrop() {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = LINE;
+    for (var i = 0; i < 60; i++) {
+      var size = i % 3 ? CELL : S;
+      ctx.fillRect((i * 73 + 11) * S % W, (i * 37 + 5) * S % (60 * S), size, size);
+    }
+    ctx.fillStyle = "#1b2140";
+    ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = LINE;
+    ctx.fillRect(0, GROUND, W, S);
+    for (var y = PLOT.y0 - 6 * S; y < GROUND; y += 3 * S) ctx.fillRect(Math.round(xToday), y, CELL, S);
+    D.horizons.forEach(function (m) { ctx.fillRect(Math.round(X(m * DPM)), GROUND - 2 * S, S, 5 * S); });
+    if (vMin < 0 && vMax > 0) {
+      for (var x = PLOT.x0; x <= PLOT.x1; x += 4 * S) ctx.fillRect(x, Math.round(Y(0)), 2 * S, CELL);
+    }
+  }
+
+  // 颜色带：最差一成到最好一成之间半透明填色，上下各描一条细边。
+  function band(o, grow) {
+    ctx.fillStyle = o.color;
+    for (var i = 1; i < o.pts.length; i++) {
+      var a = o.pts[i - 1], b = o.pts[i];
+      var xa = Math.round(a.x), xb = Math.round(b.x);
+      for (var x = xa; x < xb || (i === o.pts.length - 1 && x === xb); x++) {
+        var k = xb === xa ? 0 : (x - xa) / (xb - xa);
+        var mid = a.y + (b.y - a.y) * k;
+        var top = Math.max(Math.round(mid + (a.hi + (b.hi - a.hi) * k - mid) * grow), 2 * S);
+        var bot = Math.min(Math.round(mid + (a.lo + (b.lo - a.lo) * k - mid) * grow), GROUND - 2 * S);
+        if (bot < top) continue;
+        ctx.globalAlpha = 0.2;
+        ctx.fillRect(x, top, 1, bot - top + 1);
+        ctx.globalAlpha = 0.6;
+        ctx.fillRect(x, top, 1, CELL);
+        ctx.fillRect(x, bot - CELL + 1, 1, CELL);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function stoneFor(o) {
+    var s = -o.stone;
+    if (s < 0.05) return null;
+    return STONES[s < 2 ? 0 : (s < 10 ? 1 : 2)];
+  }
+
+  var WALK = hasPast ? 1500 : 500, GROW = 700, BAND = 500, COUNT = 600, STEP = chosenIdx >= 0 ? 600 : 0;
+  var total = WALK + GROW * opts.length + (opts.length ? BAND + COUNT : 0) + STEP;
+  function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+  function ease(x) { return x * x * (3 - 2 * x); }
+
+  function render(t) {
+    var walk = clamp01(t / WALK);
+    var t1 = WALK + GROW * opts.length;
+    var bandGrow = ease(clamp01((t - t1) / BAND));
+    var count = clamp01((t - t1 - BAND) / COUNT);
+    var settle = STEP ? clamp01((t - t1 - BAND - COUNT) / STEP) : 0;
+    var done = t >= total;
+
+    backdrop();
+    stroke(roadPix, roadPix.length, CREAM, BOLD, false);
+    D.signs.forEach(function (s) {
+      var p = roadAt(X(s.t));
+      sprite(SIGN, p[0], p[1] - 2 * S);
+    });
+    if (t >= WALK) dots(joinPix, DIM);
+
+    if (opts.length && bandGrow > 0) band(opts[hi], bandGrow);
+    opts.forEach(function (o, i) {
+      var g = ease(clamp01((t - WALK - GROW * i) / GROW));
+      if (g <= 0) return;
+      var n = Math.ceil(o.pix.length * g);
+      var faded = settle > 0 && chosenIdx >= 0 && i !== chosenIdx;
+      stroke(o.pix, n, o.color, i === hi ? BOLD : THIN, faded);
+      var st = stoneFor(o), at = Math.min(o.pix.length - 1, firstAtX(o.pix, Math.round(forkX) + 8 * S));
+      if (st && n > at) sprite(st, o.pix[at][0], o.pix[at][1] - 2 * S);
+    });
+    if (count > 0 && opts.length) {
+      var o = opts[hi];
+      o.flags.forEach(function (f) {
+        sprite(FLAG, X(fork.t + f.m * DPM) + 2 * S, Y(base + f.mean) - 2 * S, { C: o.color, T: CREAM });
+      });
+    }
+    if (actualPix.length && t >= t1) dots(actualPix, "#ffffff");
+
+    // 小人：先沿着走过的路走到今天，选定之后再踏上选中的那条路。
+    var pos = roadPix[Math.min(roadPix.length - 1, walkFrom + Math.floor((roadPix.length - 1 - walkFrom) * walk))];
+    var moving = walk < 1;
+    if (settle > 0) {
+      var pix = opts[chosenIdx].pix, from = firstAtX(pix, Math.round(xToday));
+      pos = pix[Math.min(pix.length - 1, from + Math.round(10 * S * settle))];
+      moving = settle < 1;
+    }
+    sprite(PERSON[moving ? Math.floor(t / 130) % 2 : 0], pos[0], pos[1] - 2 * S);
+    if (done && fork && chosenIdx < 0) sprite(ASK, pos[0] + 7 * S, pos[1] - 12 * S);
+
+    endLabels.forEach(function (e, i) {
+      var shown = t >= WALK + GROW * (i + 1);
+      e.hidden = !shown;
+      e.lastChild.textContent = num(opts[i].end * (t >= t1 + BAND ? count : 0));
+      if (done) e.lastChild.textContent = num(opts[i].end);
+      e.classList.toggle("on", i === hi);
+    });
+    flagLabels.forEach(function (list, i) {
+      list.forEach(function (e) { e.hidden = !(done && i === hi); });
+    });
+  }
+
+  // ---------- 文字 ----------
+  document.getElementById("date").textContent = D.today;
+  document.getElementById("ver").textContent = "LifeCompound " + D.version + " · 这一页的数据只在你的电脑上";
+  document.getElementById("hz").textContent = D.horizons.map(function (m) { return Math.round(m / 12 * 10) / 10; }).join("、");
+  var hud = document.getElementById("hud");
+  var chip = el("span", "chip total", "总分 ");
+  chip.appendChild(el("span", tone(D.total), num(D.total)));
+  hud.appendChild(chip);
+  D.indicators.forEach(function (ind) {
+    var v = D.by_indicator[ind.key];
+    var c = el("span", "chip", ind.name + " ");
+    c.appendChild(el("span", tone(v), num(v)));
+    hud.appendChild(c);
+  });
+
+  place(el("span", "tick", "今天"), xToday, GROUND + 5 * S);
+  D.horizons.forEach(function (m) {
+    // 窄屏上离“今天”太近的刻度会和它叠在一起，标成 near，由样式在窄屏时隐藏
+    var near = X(m * DPM) - xToday < 24 * S ? " near" : "";
+    place(el("span", "tick" + near, (m % 12 ? (m / 12).toFixed(1) : m / 12) + "年"), X(m * DPM), GROUND + 5 * S);
+  });
+  if (hasPast) {
+    var first = new Date(Date.parse(D.today) + tMin * 86400000).toISOString().slice(0, 7);
+    place(el("span", "scale", first), PLOT.x0 - 6 * S, GROUND + 5 * S);
+  }
+  place(el("span", "scale", num(vMax - pad)), 2 * S, Y(vMax - pad) - 10 * S);
+  place(el("span", "scale", num(vMin + pad)), 2 * S, Y(vMin + pad) - 2 * S);
+
+  var endLabels = [], flagLabels = [];
+  var order = opts.map(function (o, i) { return i; }).sort(function (a, b) { return opts[a].endY - opts[b].endY; });
+  var slots = {}, prev = -99;
+  order.forEach(function (i) {
+    var y = Math.max(opts[i].endY, prev + 13 * S, 6 * S);
+    slots[i] = y;
+    prev = y;
+  });
+  var over = prev - (GROUND - 8 * S);
+  if (over > 0) order.forEach(function (i) { slots[i] -= over; });
+  opts.forEach(function (o, i) {
+    var b = el("button", "end", o.name + " ");
+    b.type = "button";
+    b.style.color = o.color;
+    b.title = o.name;
+    b.appendChild(el("span", "", ""));
+    b.addEventListener("click", function () { pick(i); });
+    endLabels.push(place(b, PLOT.x1 + 4 * S, slots[i]));
+    flagLabels.push(o.flags.map(function (f) {
+      var s = el("span", "flagnum", num(f.mean));
+      s.style.color = o.color;
+      return place(s, X(fork.t + f.m * DPM) + 2 * S, Y(base + f.mean) - 9 * S);
+    }));
+  });
+
+  var signBox = document.getElementById("sign");
+  D.signs.forEach(function (s) {
+    var p = roadAt(X(s.t));
+    var b = el("button", "sign");
+    b.type = "button";
+    b.title = s.title;
+    b.setAttribute("aria-label", "路牌：" + s.title);
+    b.addEventListener("click", function () { showSign(s); });
+    place(b, p[0], p[1]);
+  });
+  function showSign(s) {
+    signBox.textContent = "";
+    signBox.appendChild(el("h2", "", "路牌 · " + s.title + " · " + s.date));
+    var p = el("p", "", "选了「" + s.chosen + "」，按今天估值 ");
+    p.appendChild(el("span", tone(s.value), num(s.value)));
+    p.appendChild(el("span", "dim", s.reviews ? "（已对账 " + s.reviews + " 次）" : "（还没对账，用的是预测）"));
+    signBox.appendChild(p);
+    s.not_taken.forEach(function (n) {
+      signBox.appendChild(el("p", "dim", "没走的路「" + n.name + "」：按当初的预测现在是 " + num(n.value)));
+    });
+    signBox.hidden = false;
+  }
+
+  var cards = document.getElementById("cards"), cardEls = [];
+  var rankYears = fork ? fork.rank_month / 12 : 0;
+  var maxBar = 0.05;
+  opts.forEach(function (o) {
+    D.indicators.forEach(function (ind) { maxBar = Math.max(maxBar, Math.abs(o.by_indicator[ind.key])); });
+  });
+  if (fork) {
+    var state = fork.chosen ? "已选「" + fork.chosen + "」" : "还没定";
+    document.getElementById("forktitle").textContent = "岔路口 · " + fork.title + " · " + fork.date + " · " + state;
+  } else {
+    document.getElementById("forktitle").textContent = "还没有选择。在对话里说一个选择，这里就会出现第一个岔路口。";
+  }
+  opts.forEach(function (o, i) {
+    var c = el("button", "card");
+    c.type = "button";
+    c.style.borderTopColor = o.color;
+    var head = el("div", "");
+    head.appendChild(el("span", "dim", "第 " + o.rank + " 名 "));
+    head.appendChild(el("span", "name", o.name));
+    if (o.chosen) head.appendChild(el("span", "dim", " · 已选"));
+    c.appendChild(head);
+    var big = el("div", "");
+    big.appendChild(el("span", "big " + tone(o.final), num(o.final)));
+    big.appendChild(el("span", "dim", " " + rankYears + " 年期望"));
+    c.appendChild(big);
+    c.appendChild(el("div", "dim", "中位数 " + num(o.median) + " · 最差一成 " + num(o.p10) + " · 最好一成 " + num(o.p90)));
+    if (o.stone < -0.05) c.appendChild(el("div", "dim", "一次性代价 " + num(o.stone)));
+    if (o.dominated_by.length) c.appendChild(el("div", "bad", "每一项都不优于：" + o.dominated_by.join("、")));
+    var rows = el("div", "rows");
+    D.indicators.forEach(function (ind) {
+      var v = o.by_indicator[ind.key];
+      if (Math.abs(v) < 0.05) return;
+      var row = el("div", "row");
+      row.appendChild(el("span", "dim", ind.name));
+      var track = el("div", "track"), fill = el("div", "fill");
+      var w = Math.abs(v) / maxBar * 50;
+      fill.style.width = w + "%";
+      fill.style.left = (v < 0 ? 50 - w : 50) + "%";
+      fill.style.background = v < 0 ? "#ff8f7a" : "#7bd88f";
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(el("span", "v " + tone(v), num(v)));
+      rows.appendChild(row);
+    });
+    c.appendChild(rows);
+    if (o.notes.length) {
+      var ul = el("ul", "");
+      o.notes.forEach(function (n) { ul.appendChild(el("li", "", n)); });
+      c.appendChild(ul);
+    }
+    c.addEventListener("click", function () { pick(i); });
+    cards.appendChild(c);
+    cardEls.push(c);
+  });
+
+  var notes = document.getElementById("notes");
+  if (fork && fork.more.length) {
+    notes.appendChild(el("p", "", "另有 " + fork.more.length + " 个选项没画出来：" + fork.more.map(function (m) {
+      return "第 " + m.rank + " 名「" + m.name + "」" + num(m.final);
+    }).join("，")));
+  }
+  if (D.pending.length) notes.appendChild(el("p", "", "还没定的选择：" + D.pending.join("、")));
+  if (fork && fork.actual.length) notes.appendChild(el("p", "", "白色点线是对账后的实际走势。"));
+  if (fork && fork.t < -1) {
+    notes.appendChild(el("p", "", "这个岔路口在过去。几条岔路按“其他选择都和现在一样”来画，没选的路表示当初那样选今天会在哪里，所以起点和当时的路面不在同一高度。"));
+  }
+  notes.hidden = !notes.childNodes.length;
+  // ---------- 初始设置 ----------
+  (function () {
+    var St = D.settings, box = document.getElementById("setbody");
+    function plain(x) { return String(Math.round(x * 100) / 100); }
+    function pct(x) { return plain(x * 100) + "%"; }
+    function fact(label, value) {
+      var c = el("span", "chip", label + " ");
+      c.appendChild(el("b", "", value));
+      return c;
+    }
+    function table(rows, cls) {
+      var t = el("table");
+      rows.forEach(function (cells, i) {
+        var tr = el("tr", cls ? cls[i] : "");
+        cells.forEach(function (c) { tr.appendChild(el("td", c[0], c[1])); });
+        t.appendChild(tr);
+      });
+      return t;
+    }
+    var facts = el("div", "facts");
+    facts.appendChild(fact("1 分 ≈", plain(Math.round(St.point_yuan)) + " 元"));
+    facts.appendChild(fact("1 分 ≈", plain(St.point_hours) + " 小时可支配时间"));
+    facts.appendChild(fact("一个健康年 =", plain(St.health_year_points) + " 分"));
+    if (St.birth_year) facts.appendChild(fact("出生年", String(St.birth_year)));
+    if (St.base_year) facts.appendChild(fact("基准年", String(St.base_year)));
+    if (typeof St.saving_rate === "number") facts.appendChild(fact("储蓄率", pct(St.saving_rate)));
+    if (St.allocation.length) {
+      facts.appendChild(fact("存下来的钱", St.allocation.map(function (a) {
+        return a.name + " " + pct(a.share);
+      }).join("，")));
+    }
+    if (St.cadence) facts.appendChild(fact("对账", St.cadence === "year" ? "每年" : "每月"));
+    box.appendChild(facts);
+
+    box.appendChild(el("h3", "", "权重"));
+    var weights = el("div", "facts");
+    D.indicators.forEach(function (ind) { weights.appendChild(fact(ind.name, plain(St.weights[ind.key]))); });
+    box.appendChild(weights);
+
+    box.appendChild(el("h3", "", "锚点：这件事值多少分"));
+    if (St.anchors.length) {
+      var rows = [];
+      St.anchors.forEach(function (a) {
+        a.tiers.forEach(function (t, i) {
+          rows.push([["k", i ? "" : a.name], ["k", t.tier], ["", t.what],
+                     ["n", t.points === null ? "" : plain(t.points) + " 分"]]);
+        });
+      });
+      box.appendChild(table(rows));
+    } else {
+      box.appendChild(el("p", "dim", "还没有定锚点。"));
+    }
+
+    box.appendChild(el("h3", "", "年龄窗口"));
+    if (St.age_windows.length) {
+      box.appendChild(table(St.age_windows.map(function (w) {
+        var last = w.last_year === null ? "" : (w.passed ? "已错过，最后一年是 " : "最后可申请 ") + w.last_year + " 年";
+        return [["", w.name], ["k", "上限 " + plain(w.max_age) + " 岁"], ["n", last]];
+      }), St.age_windows.map(function (w) { return w.passed ? "gone" : ""; })));
+      box.appendChild(el("p", "dim", "年龄怎么算、还有哪些申请条件，见参数库 age_windows 的备注。"));
+    } else {
+      box.appendChild(el("p", "dim", "参数库里还没有填年龄窗口。"));
+    }
+    box.appendChild(el("p", "dim", "想改这些设置，在对话里说，或者直接改数据目录里的 profile.json。"));
+    document.getElementById("settings").open = !fork;
+  })();
+
+  var hint = [];
+  if (opts.length > 1) hint.push("点选项卡片或右侧的名字，切换颜色带");
+  if (D.signs.length) hint.push("点路牌看以前的选择");
+  document.getElementById("hint").textContent = hint.join("；");
+
+  // ---------- 动画 ----------
+  var t0 = null, raf = 0, finished = false;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var t = now - t0;
+    render(t);
+    if (t < total) raf = requestAnimationFrame(frame);
+    else finished = true;
+  }
+  function finish() {
+    cancelAnimationFrame(raf);
+    finished = true;
+    render(total);
+  }
+  function play() {
+    cancelAnimationFrame(raf);
+    t0 = null;
+    finished = false;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
+    else raf = requestAnimationFrame(frame);
+  }
+  function pick(i) {
+    hi = i;
+    cardEls.forEach(function (c, k) { c.classList.toggle("on", k === i); });
+    if (finished) render(total);
+  }
+  document.getElementById("skip").addEventListener("click", finish);
+  document.getElementById("replay").addEventListener("click", play);
+  if (opts.length) pick(hi);
+  render(0);
+  play();
+})();
+</script>
+</body>
+</html>

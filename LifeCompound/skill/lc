@@ -1,0 +1,4 @@
+#!/bin/bash
+# LifeCompound 的命令入口。经由 ~/.claude/skills/life-compound 的符号链接调用也能找到代码。
+DIR="$(cd -P "$(dirname "$0")" && pwd)"
+PYTHONPATH="$(dirname "$DIR")${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m lifecompound "$@"

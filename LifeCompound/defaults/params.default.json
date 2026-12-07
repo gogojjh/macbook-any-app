@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "params": {
+    "inflation": {
+      "value": [
+        0.0,
+        0.015,
+        0.03
+      ],
+      "unit": "每年",
+      "source": "国家统计局：2021–2025 年 CPI 同比为 0.9%、2.0%、0.2%、0.2%、0.0%，上沿参考政府工作报告的 CPI 目标",
+      "checked": "2026-12-06",
+      "valid_days": 30,
+      "note": "低、中、高。每次模拟抽一个长期水平，十年内不变。初始化时对照当年的 CPI 目标和 IMF 预测核实",
+      "history": []
+    },
+    "wage_growth": {
+      "value": 0.05,
+      "unit": "每年",
+      "source": "十五五规划：居民人均可支配收入年均增长 5% 以上，十四五实际约 5.4%",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "名义增长，脚本会再扣通胀。实际还是名义口径要对照官方文本核实",
+      "history": []
+    },
+    "rmb_deposit_rate": {
+      "value": 0.0125,
+      "unit": "每年",
+      "source": "2026 年 11–12 月媒体汇总的国有大行三年期定存挂牌利率",
+      "checked": "2026-12-06",
+      "valid_days": 30,
+      "note": "换成你实际能拿到的利率",
+      "history": []
+    },
+    "fx_deposit_rate_now": {
+      "value": 0.035,
+      "unit": "每年",
+      "source": "2026 年 12 月香港银行美元三个月定存比较页，区间 3.30%–4.50%，高息有门槛",
+      "checked": "2026-12-06",
+      "valid_days": 30,
+      "note": "外币定存第一年的利率。换成你实际拿到的利率",
+      "history": []
+    },
+    "fx_deposit_rate_long": {
+      "value": [
+        0.02,
+        0.03,
+        0.04
+      ],
+      "unit": "每年",
+      "source": "情景假设，不是预测",
+      "checked": "2026-12-06",
+      "valid_days": 90,
+      "note": "外币定存第二年起的长期利率，低、中、高",
+      "history": []
+    },
+    "fx_volatility": {
+      "value": 0.04,
+      "unit": "每年",
+      "source": "情景假设：美元兑人民币年波动约 4%，无漂移",
+      "checked": "2026-12-06",
+      "valid_days": 90,
+      "note": "初始化时对照近十年的汇率区间核实",
+      "history": []
+    },
+    "index_center": {
+      "value": 0.09,
+      "unit": "每年",
+      "source": "情景假设：长期名义年化中枢，低于纳斯达克官方资料里 2008–2025 年的 16.1%",
+      "checked": "2026-12-06",
+      "valid_days": 90,
+      "note": "按外币计。只用于情景计算，不是收益预测",
+      "history": []
+    },
+    "index_volatility": {
+      "value": 0.23,
+      "unit": "每年",
+      "source": "纳斯达克官方资料：2007 年底至 2025 年底年化波动率 22.9%",
+      "checked": "2026-12-06",
+      "valid_days": 90,
+      "note": "只在没有年度序列时使用",
+      "history": []
+    },
+    "index_returns": {
+      "value": [],
+      "unit": "每年",
+      "source": "初始化时联网填入纳斯达克 100 的历史年度收益序列",
+      "checked": "2026-12-06",
+      "valid_days": 90,
+      "note": "写成小数的列表，例如 2008 年写 -0.417。至少 5 个才会使用，否则退回对数正态分布",
+      "history": []
+    },
+    "rate.honor": {
+      "value": [
+        0.04,
+        0.09,
+        0.12
+      ],
+      "unit": "每年",
+      "source": "Bol, de Vaan & van de Rijt 2018 (PNAS)：刚过线的获资助者 8 年内后续经费超过两倍，折合年增长约 9%",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "科研荣誉的默认年增长率。国内研究确认马太效应存在，量级借用国际数字",
+      "history": []
+    },
+    "rate.growth": {
+      "value": 0.05,
+      "unit": "每年",
+      "source": "经验回报与技能折旧的国际研究，国内只有定性佐证",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "能力成长在持续使用时的默认年增长率。闲置的技能在那条影响里写 rate 为 -0.04",
+      "history": []
+    },
+    "joy_fade_months": {
+      "value": 24,
+      "unit": "月",
+      "source": "Luhmann 等 2012 元分析：多数生活事件的情绪影响会适应消退",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "持续的心情影响在这么多个月内线性降到 0。通勤、失业这类不适应的事在那条影响里写 fade_months 为 0",
+      "history": []
+    },
+    "plan_15_5": {
+      "value": {
+        "income_growth": 0.05,
+        "rd_growth": 0.07,
+        "life_expectancy": 80,
+        "future_industries": [
+          "量子科技",
+          "生物制造",
+          "氢能和核聚变能",
+          "脑机接口",
+          "具身智能",
+          "6G"
+        ]
+      },
+      "unit": "",
+      "source": "十五五规划纲要草案的主要指标和未来产业名单",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "供对话时参考，不直接进入计算。措辞要对照官方版本核实",
+      "history": []
+    },
+    "age_windows": {
+      "value": [],
+      "unit": "岁",
+      "source": "初始化时对照当年的申请指南填入",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "写成列表，例如 [{\"name\": \"某项目\", \"max_age\": 35, \"last_year\": 2029, \"source\": \"指南链接\"}]。年龄上限不要凭记忆写",
+      "history": []
+    },
+    "retirement_age": {
+      "value": {
+        "male": 63,
+        "female_cadre": 58,
+        "female_worker": 55
+      },
+      "unit": "岁",
+      "source": "全国人大常委会 2024 年关于实施渐进式延迟法定退休年龄的决定",
+      "checked": "2026-12-06",
+      "valid_days": 365,
+      "note": "改革到位后的法定退休年龄，供对话时参考",
+      "history": []
+    }
+  }
+}

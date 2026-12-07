@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "2026-12-06-side-project",
+  "title": "要不要接一个横向合作",
+  "size": "中",
+  "date": "2026-12-06",
+  "seed": 20261206,
+  "options": [
+    {
+      "name": "接",
+      "notes": ["未来三个月没有空档申请基金"],
+      "effects": [
+        {"indicator": "money", "shape": "compound", "start_month": 6,
+         "value": [3, 5, 8], "success": 0.8, "natural": "到手 4–10 万元"},
+        {"indicator": "time", "shape": "recurring", "months": 6,
+         "value_per_year": [-12, -8, -5], "natural": "每周少 3–7 小时"},
+        {"indicator": "honor", "shape": "compound", "value": [2, 5, 10], "success": 0.5,
+         "extremes": [{"prob": 0.02, "value": 60, "note": "做成代表作"}]}
+      ]
+    },
+    {"name": "不接", "effects": []}
+  ],
+  "chosen": null,
+  "reviews": []
+}

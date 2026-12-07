@@ -7,6 +7,7 @@
 | AiEar | 按住 Fn 说话，松开后把识别出的文字写到光标处，本机离线识别普通话和英文 | [AiEar/README.md](AiEar/README.md) |
 | Peek | 看图和看视频的 macOS 原生程序，另有 Ubuntu 桌面版，也能在 ssh 终端里用 Mac 上的 Peek 打开远程文件 | [Peek/README.md](Peek/README.md) |
 | iTerm2 Terminator 配置 | 让 iTerm2 用起来接近 Ubuntu 的 Terminator：分屏、切换窗格、广播输入 | [iterm2/README.md](iterm2/README.md) |
+| LifeCompound | 人生复利计算器。在 Claude 里口述一个选择和几个选项，给出每个选项 1 到 10 年后的期望和区间，并把做过的选择累计成可以复盘的总分 | [LifeCompound/README.md](LifeCompound/README.md) |
 
 ## 功能一览
 
@@ -17,6 +18,7 @@
 | AiEar | 普通话、英文和中英混说，自动加标点，转简体，中文数字转阿拉伯数字，替换表，离线识别，说话时浮窗实时预览 | 粤语和其他语言，随说随写进输入框，换 Fn 以外的按键，Intel Mac |
 | Peek | JPEG、PNG、HEIC、WebP、TIFF、BMP、GIF 和 MP4、MOV、M4V，缩略图条，EXIF 面板，旋转翻转保存，重命名，删除，Ubuntu 版，ssh 远程打开 | RAW、SVG、PDF 等格式，MKV、WebM 等视频，裁剪调色等编辑，远程修改写回 |
 | iTerm2 配置 | Terminator 的分屏、切换、最大化、广播输入等快捷键，保留 Mac 原有快捷键 | Terminator 的布局保存和分组广播，其他终端程序 |
+| LifeCompound | 八个指标统一成一把尺子，一次性、持续、复利三种影响，模拟给出期望和区间，带来源和有效期的参数库，对账校准，累计总分和没走的路，像素风格的人生路线网页 | 不经过 Claude 的独立界面，自动抓取行情，投资建议，多人共用 |
 
 ## 安装
 
@@ -66,6 +68,12 @@ Peek/scripts/build-app.sh --install
 iterm2/install.sh
 ```
 
+**LifeCompound**（[安装说明](LifeCompound/README.md)）：需要 python3 和 Claude Code 或 Claude 桌面应用，不用编译，在别的系统上也能用。装完新开一个 Claude 会话，说“初始化人生复利计算器”。
+
+```bash
+LifeCompound/install.sh
+```
+
 ### 3. 更新
 
 ```bash
@@ -98,6 +106,7 @@ Claude Code、Codex 这类在终端里运行的编程 agent 可以替你下载�
    | AiEar | 同意下载约 140 MB 的模型，在系统设置里打开辅助功能，第一次说话时允许使用麦克风 |
    | Peek | 只装 Mac 版时不需要。远程打开时告诉 agent ssh 主机名，远程主机缺依赖时自己运行 `sudo apt install` |
    | iTerm2 配置 | 安装前用 ⌘Q 退出 iTerm2 |
+   | LifeCompound | 安装时不需要。装完后在 Claude 会话里回答初始化的问题（年收入、储蓄率、钱放在哪儿），这些数字只存在你的电脑上 |
 
 4. 以后想更新，对 agent 说“进入 macbook-any-app 运行 git pull，然后按各工具 README 的‘更新’一节重新安装我装过的工具”即可。
 
@@ -130,6 +139,12 @@ Peek/                   看图和看视频
 ├── linux/              Ubuntu 桌面版与 peek 命令
 ├── remote/             远程打开：协议、Mac 端 peek-agent、安装脚本
 └── scripts/            打包、图标、测试脚本
+LifeCompound/           人生复利计算器，Claude 技能加 Python 脚本
+├── lifecompound/       计算脚本（抽样、资产、影响、模拟、账本、命令行、人生路线网页）
+├── skill/              Claude 技能和命令入口 lc
+├── defaults/           默认参数库和空白的个人资料
+├── examples/           虚构的示例数据
+└── tests/              单元测试
 iterm2/                 iTerm2 配置与安装脚本
 ```
 
